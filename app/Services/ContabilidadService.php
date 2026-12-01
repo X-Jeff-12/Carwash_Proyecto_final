@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Venta;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -48,33 +50,59 @@ class ContabilidadService
       self::log('Asiento eliminado', "#{$id}");
     });
   }
-  public static function saldos(array $tipos = ['normal', 'ajuste', 'cierre']): array
+  private static function movimientos(): Builder
   {
-    $cuentas = DB::table('cuentas')->orderBy('codigo')->get();
-    $movs = DB::table('movimientos as m')->join('asientos as a', 'a.id', '=', 'm.asiento_id')
-      ->whereIn('a.tipo', $tipos)->select('m.cuenta', 'm.debe', 'm.haber')->get();
-    $sumas = [];
-    foreach ($movs as $m) {
-      $k = $m->cuenta;
-      $sumas[$k]['debe'] = ($sumas[$k]['debe'] ?? 0) + (float)$m->debe;
-      $sumas[$k]['haber'] = ($sumas[$k]['haber'] ?? 0) + (float)$m->haber;
+    return DB::table('movimientos as m')->join('asientos as a', 'a.id', '=', 'm.asiento_id');
+  }
+
+  private static function totalesPorCuenta(Builder $consulta): array
+  {
+    return $consulta->select('m.cuenta')->selectRaw('SUM(m.debe) AS debe, SUM(m.haber) AS haber')
+      ->groupBy('m.cuenta')->get()->keyBy('cuenta')->all();
+  }
+
+  public static function saldos(array $tipos = ['normal', 'ajuste'], ?PeriodoContable $periodo = null): array
+  {
+    $periodo ??= PeriodoContable::configurado();
+    $sumas = self::totalesPorCuenta(self::movimientos()->whereIn('a.tipo', $tipos)
+      ->whereBetween('a.fecha', [$periodo->desde, $periodo->hasta]));
+
+    return DB::table('cuentas')->orderBy('codigo')->get()->map(fn ($cuenta) => (array) $cuenta + [
+      'debe' => (float) ($sumas[$cuenta->codigo]->debe ?? 0),
+      'haber' => (float) ($sumas[$cuenta->codigo]->haber ?? 0),
+    ])->all();
+  }
+
+  public static function saldoInicialCaja(PeriodoContable $periodo): float
+  {
+    return (float) self::movimientos()->where('m.cuenta', '1101')->where('a.fecha', '<', $periodo->desde)
+      ->selectRaw('COALESCE(SUM(m.debe - m.haber), 0) AS saldo')->value('saldo');
+  }
+
+  public static function hoja(?PeriodoContable $periodo = null): array
+  {
+    $periodo ??= PeriodoContable::configurado();
+    $sin = array_column(self::saldos(['normal'], $periodo), null, 'codigo');
+    $aju = array_column(self::saldos(['ajuste'], $periodo), null, 'codigo');
+    $anteriores = self::totalesPorCuenta(self::movimientos()->where('a.fecha', '<', $periodo->desde));
+    $resultadoAnterior = 0.0;
+    foreach ($sin as $codigo => &$cuenta) {
+      $previo = $anteriores[$codigo] ?? null;
+      $saldo = (float) ($previo->debe ?? 0) - (float) ($previo->haber ?? 0);
+      if (in_array($cuenta['tipo'], ['ingreso', 'costo', 'gasto'], true)) {
+        $resultadoAnterior -= $saldo;
+      } else {
+        $cuenta['debe'] += max($saldo, 0);
+        $cuenta['haber'] += max(-$saldo, 0);
+      }
     }
-    return $cuentas->map(function ($c) use ($sumas) {
-      $r = (array)$c;
-      $r['debe'] = $sumas[$c->codigo]['debe'] ?? 0;
-      $r['haber'] = $sumas[$c->codigo]['haber'] ?? 0;
-      return $r;
-    })->all();
-  }
-  public static function saldoDeudor(string $codigo): float
-  {
-    foreach (self::saldos() as $r) if ($r['codigo'] === $codigo) return $r['debe'] - $r['haber'];
-    return 0;
-  }
-  public static function hoja(): array
-  {
-    $sin = array_column(self::saldos(['normal']), null, 'codigo');
-    $aju = array_column(self::saldos(['ajuste']), null, 'codigo');
+    unset($cuenta);
+    if (abs($resultadoAnterior) > 1e-9) {
+      $sin['—'] = [
+        'nombre' => 'Resultado anterior pendiente de cierre', 'tipo' => 'patrimonio',
+        'debe' => max(-$resultadoAnterior, 0), 'haber' => max($resultadoAnterior, 0),
+      ];
+    }
     $keys = ['bc_d', 'bc_h', 'aj_d', 'aj_h', 'ba_d', 'ba_h', 'er_d', 'er_h', 'bg_d', 'bg_h'];
     $tot = array_fill_keys($keys, 0.0);
     $filas = [];
@@ -108,9 +136,9 @@ class ContabilidadService
     $u = $tot['er_h'] - $tot['er_d'];
     return ['filas' => $filas, 'tot' => $tot, 'utilidad' => $u, 'cierre' => ['er_d' => max($u, 0), 'er_h' => max(-$u, 0), 'bg_d' => max(-$u, 0), 'bg_h' => max($u, 0)]];
   }
-  public static function estados(): array
+  public static function estados(?PeriodoContable $periodo = null): array
   {
-    $h = self::hoja();
+    $h = self::hoja($periodo);
     $groups = ['ingresos' => [], 'costos' => [], 'gastos' => [], 'activos' => [], 'pasivos' => [], 'patrimonio' => []];
     foreach ($h['filas'] as $f) {
       $s = $f['ba_d'] - $f['ba_h'];
@@ -126,7 +154,7 @@ class ContabilidadService
       };
       if (!$campo) continue;
       $v = in_array($t, ['ingreso', 'pasivo', 'patrimonio']) ? -$s : $s;
-      $groups[$campo][] = ['nombre' => $f['nombre'], 'valor' => $v];
+      $groups[$campo][] = ['codigo' => $f['codigo'], 'nombre' => $f['nombre'], 'valor' => $v];
     }
     $t = [];
     foreach ($groups as $k => $rows) $t[$k] = array_sum(array_column($rows, 'valor'));
@@ -137,21 +165,32 @@ class ContabilidadService
       'cuadre' => $t['activos'] - ($t['pasivos'] + $t['patrimonio'] + $t['ingresos'] - $t['costos'] - $t['gastos'])
     ];
   }
-  public static function costos(): array
+  public static function costos(?PeriodoContable $periodo = null): array
   {
-    $mov = [
-      'md' => self::saldoDeudor('5101'),
-      'mod' => self::saldoDeudor('5102'),
-      'cif' => self::saldoDeudor('5103') + self::saldoDeudor('5104') + self::saldoDeudor('5105')
-    ];
-    $serv = DB::table('servicios')->where('es_adicional', 0)->orderBy('id')->get();
-    $suma = $serv->sum('lavados_mes');
     $cfg = self::cfg();
-    $base = ($cfg['base_volumen'] ?? 'promedio') === 'conteo' ? $suma : (float)($cfg['dias_trabajo'] ?? 0) * (float)($cfg['veh_dia_promedio'] ?? 0);
+    $referencia = PeriodoContable::referencia($cfg);
+    $periodo ??= PeriodoContable::configurado($cfg);
+    $usaReferencia = $periodo == $referencia;
+    $saldos = array_column(self::saldos(['normal', 'ajuste'], $periodo), null, 'codigo');
+    $neto = fn (string $codigo) => ($saldos[$codigo]['debe'] ?? 0) - ($saldos[$codigo]['haber'] ?? 0);
+    $mov = ['md' => $neto('5101'), 'mod' => $neto('5102'), 'cif' => $neto('5103') + $neto('5104') + $neto('5105')];
+
+    $serv = DB::table('servicios')->where('es_adicional', 0)->orderBy('id')->get();
+    if (!$usaReferencia) {
+      $cantidades = DB::table('ventas')->whereBetween('fecha', [$periodo->desde, $periodo->hasta])
+        ->select('servicio_id')->selectRaw('SUM(cantidad) AS cantidad')->groupBy('servicio_id')->pluck('cantidad', 'servicio_id');
+      foreach ($serv as $s) {
+        $s->lavados_mes = $cantidades[$s->id] ?? 0;
+      }
+    }
+    $suma = $serv->sum('lavados_mes');
+    $base = $usaReferencia && ($cfg['base_volumen'] ?? 'promedio') === 'promedio'
+      ? (float) ($cfg['dias_trabajo'] ?? 0) * (float) ($cfg['veh_dia_promedio'] ?? 0)
+      : $suma;
     $escala = $suma > 0 ? $base / $suma : 0;
     $eq = $serv->sum(fn($s) => (float)$s->lavados_mes * $escala * (float)$s->peso);
     $rows = [];
-    foreach ($serv as $s) {
+    foreach ($eq > 0 ? $serv : [] as $s) {
       $p = (float)$s->peso;
       $md = $eq > 0 ? $mov['md'] / $eq * $p : 0;
       $mod = $eq > 0 ? $mov['mod'] / $eq * $p : 0;
@@ -169,40 +208,64 @@ class ContabilidadService
         'margen' => (float)$s->precio - ($md + $mod + $cif)
       ];
     }
-    return ['filas' => $rows, 'totales' => $mov, 'base' => $base, 'equivalentes' => $eq, 'escala' => $escala];
+    return ['filas' => $rows, 'totales' => $mov, 'base' => $base, 'equivalentes' => $eq, 'escala' => $escala, 'usaReferencia' => $usaReferencia];
   }
   public static function recalcularCostos(): void
   {
-    $c = self::costos();
+    $c = self::costos(PeriodoContable::referencia(self::cfg()));
     foreach ($c['filas'] as $r) {
       DB::table('servicios')->where('id', $r['id'])->update(['md' => round($r['md'], 4), 'mod' => round($r['mod'], 4), 'cif' => round($r['cif'], 4)]);
     }
   }
-  public static function regenerarAjusteDepreciacion(): float
+  public static function regenerarAjusteDepreciacion(): void
   {
     DB::transaction(function () {
-      foreach (DB::table('asientos')->where('origen', 'auto_dep')->pluck('id') as $id) self::borrarAsiento((int)$id);
-    });
-    $total = 0;
-    foreach (DB::table('activos')->get() as $a) {
-      $meses = (int)$a->vida_util * 12;
-      if ($meses > 0) $total += round(((float)$a->costo - (float)$a->valor_salvamento) / $meses, 2);
-    }
-    $total = round($total, 2);
-    if ($total > 0) self::asiento(
-      self::cfg()['periodo_fin'] ?? now()->toDateString(),
-      'Ajuste automático de depreciación mensual (vida útil por verificar)',
-      'ajuste',
-      'supuesto',
-      null,
-      [['cuenta' => '5105', 'debe' => $total, 'haber' => 0], ['cuenta' => '1202', 'debe' => 0, 'haber' => $total]],
-      'auto_dep'
-    );
-    return $total;
+      DB::table('config')->where('k', 'periodo_inicio')->lockForUpdate()->first();
+      $cfg = self::cfg();
+      $periodo = PeriodoContable::configurado($cfg);
+      $plan = DepreciacionContable::calcular($periodo, $cfg['metodo_dep'] ?? 'lr');
+      $existentes = DB::table('asientos')->where('origen', 'auto_dep')
+        ->whereBetween('fecha', [$periodo->desde, $periodo->hasta])->get()->keyBy('fecha');
+      foreach ($existentes as $fecha => $asiento) {
+        if (!isset($plan['importes'][$fecha])) {
+          self::borrarAsiento((int) $asiento->id);
+        }
+      }
+      foreach ($plan['importes'] as $fecha => $importe) {
+        $lineas = [['cuenta' => '5105', 'debe' => $importe, 'haber' => 0], ['cuenta' => '1202', 'debe' => 0, 'haber' => $importe]];
+        if (isset($existentes[$fecha])) {
+          $id = $existentes[$fecha]->id;
+          foreach ($lineas as $linea) {
+            DB::table('movimientos')->where('asiento_id', $id)->where('cuenta', $linea['cuenta'])
+              ->update(['debe' => $linea['debe'], 'haber' => $linea['haber']]);
+          }
+        } else {
+          self::asiento($fecha, 'Ajuste mensual de depreciación', 'ajuste', 'estimado', null, $lineas, 'auto_dep');
+        }
+      }
+    }, 3);
   }
-  public static function conciliacion(): array
+
+  public static function mesesReconstruidos(PeriodoContable $periodo): array
+  {
+    return DB::table('asientos')->where('origen', 'ventas_reconstruidas')
+      ->whereBetween('fecha', [Carbon::parse($periodo->desde)->startOfMonth()->toDateString(), Carbon::parse($periodo->hasta)->endOfMonth()->toDateString()])
+      ->pluck('fecha')->map(fn (string $fecha) => substr($fecha, 0, 7))->unique()->values()->all();
+  }
+
+  public static function conciliacion(?PeriodoContable $periodo = null): array
   {
     $c = self::cfg();
+    $referencia = PeriodoContable::referencia($c);
+    $periodo ??= PeriodoContable::configurado($c);
+    $usaReferencia = $periodo == $referencia;
+    $libro = array_column(self::estados($periodo)['ingresos'], 'valor', 'codigo');
+    $registrado = array_sum($libro);
+    $lavadoLibro = ($libro['4101'] ?? 0) + ($libro['4102'] ?? 0);
+    $productosLibro = $libro['4103'] ?? 0;
+    $otrosLibro = $registrado - $lavadoLibro - $productosLibro;
+    $ventas = Venta::delPeriodo($periodo)->get();
+    $detalleVentas = $ventas->sum(fn ($venta) => $venta->subtotal());
     $serv = DB::table('servicios')->get();
     $veh = $serv->where('es_adicional', 0);
     $ad = $serv->where('es_adicional', 1);
@@ -215,7 +278,7 @@ class ContabilidadService
     $prom = (float)($c['veh_dia_promedio'] ?? 0);
     $porProm = $dias * $prom * ($q > 0 ? $ingVeh / $q : 0) + $ingAd + $aroma;
     $trabajo = (float)($c['ingreso_bruto_estimado'] ?? 0);
-    return compact('q', 'ingVeh', 'ingAd', 'aroma', 'conteo', 'porProm', 'trabajo', 'dias', 'prom') +
-      ['diferencia_conteo' => $trabajo - $conteo, 'diferencia_promedio' => $trabajo - $porProm];
+    return compact('q', 'ingVeh', 'ingAd', 'aroma', 'conteo', 'porProm', 'trabajo', 'dias', 'prom', 'registrado', 'usaReferencia', 'detalleVentas', 'lavadoLibro', 'productosLibro', 'otrosLibro')
+      + ['diferencia_conteo' => $registrado - $conteo, 'diferencia_promedio' => $registrado - $porProm];
   }
 }

@@ -15,6 +15,8 @@ use App\Models\Venta;
 use App\Models\PagoPersonal;
 use App\Models\Mantenimiento;
 use App\Models\VerificacionManual;
+use App\Services\PeriodoContable;
+use Illuminate\Support\Carbon;
 
 class CatalogoController extends Controller {
  private function modulo(string $modulo): array { $cfg=config("sic.modulos.{$modulo}"); abort_unless($cfg,404);return $cfg; }
@@ -34,19 +36,20 @@ class CatalogoController extends Controller {
   $cfg = $this->modulo($modulo);
   $modelo = $this->modelo($modulo);
   $consulta = $modelo::query();
-  if ($modulo === 'ventas') {
-   $consulta->with('servicio');
+  $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($request) : null;
+  if ($periodo) {
+   $consulta->with('servicio')->delPeriodo($periodo);
   }
-  $filas = $consulta->orderByDesc('id')->paginate(15);
+  $filas = $consulta->orderByDesc('id')->paginate(15)->appends($periodo?->parametros() ?? []);
   $puedeEditar = $request->user()->isEditor();
   $ed = $puedeEditar && $request->filled('editar') ? $modelo::query()->findOrFail($request->integer('editar')) : null;
   if ($modulo === 'ventas' && $ed?->contabilizado) {
-   return redirect()->route('catalogo', ['modulo' => $modulo])
+   return redirect()->route('catalogo', ['modulo' => $modulo] + $periodo->parametros())
     ->withErrors(['registro' => 'Esta venta ya está contabilizada.']);
   }
   $mostrarFormulario = $puedeEditar && ($ed || $request->boolean('nuevo'));
   $ventasPendientes = $modulo === 'ventas' && $puedeEditar && !$mostrarFormulario
-   ? Venta::where('contabilizado', 0)->count()
+   ? Venta::pendientes()->delPeriodo($periodo)->count()
    : 0;
   $entidades = $mostrarFormulario ? $this->entidades() : [];
   $trazas = [];
@@ -54,16 +57,18 @@ class CatalogoController extends Controller {
    $tipo=$modulo==='alternativas'?'alt':'serv';
    foreach(Traza::where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
   }
-  return view('catalogo.index',compact('modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes'));
+  return view('catalogo.index',compact('modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
   $rules=[];$required=['nombre','fecha','tipo','trabajador','tercero','concepto','servicio_id','vida_util'];
   foreach($cfg['campos'] as $k=>$def){
     $tipo=$def[1];$base=in_array($k,$required,true)?'required':'nullable';
-    if($tipo==='number')$base.='|numeric|min:0|max:1000000000';
+    if(in_array($tipo, ['number', 'money'], true))$base.='|numeric|decimal:0,2|min:0|max:1000000000';
+    elseif($tipo==='percent')$base.='|numeric|decimal:0,2|min:0|max:99.99';
+    elseif($tipo==='count')$base.='|integer|min:0|max:1000000000';
     elseif($tipo==='integer')$base.='|integer|min:1|max:300';
     elseif($tipo==='boolean')$base.='|boolean';
-    elseif($tipo==='date')$base.='|date';
+    elseif($tipo==='date')$base.='|date_format:Y-m-d';
     elseif($tipo==='nivel')$base.='|'.Rule::in(array_keys(config('sic.niveles')));
     elseif($tipo==='servicio')$base.='|integer|exists:servicios,id';
     elseif($tipo==='activo')$base.='|integer|exists:activos,id';
@@ -72,23 +77,41 @@ class CatalogoController extends Controller {
     else $base.='|string|max:'.($tipo==='textarea'?'5000':'255');
     $rules[$k]=$base;
   }
+  if ($modulo === 'ventas') {
+   $rules['cantidad'] = 'required|integer|min:1|max:1000000';
+   $rules['precio_unit'] = 'required|numeric|decimal:0,2|min:0.01|max:1000000';
+  }
   foreach($cfg['campos'] as $k=>$def)if($def[1]==='boolean')$r->merge([$k=>$r->input($k,0)]);
   $v=Validator::make($r->all(),$rules)->validate();
   foreach($cfg['campos'] as $k=>$def)if(!array_key_exists($k,$v))$v[$k]=null;
   $conservaNulo=['valor_mercado','vida_restante'];
-  foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','boolean'],true)&&($v[$k]===null||$v[$k]==='')&&!in_array($k,$conservaNulo,true))$v[$k]=0;
+  foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','money','percent','count','boolean'],true)&&($v[$k]===null||$v[$k]==='')&&!in_array($k,$conservaNulo,true))$v[$k]=0;
   foreach($conservaNulo as $k)if(array_key_exists($k,$v)&&$v[$k]==='')$v[$k]=null;
   if($modulo==='servicios' && !(int)$v['es_adicional'] && (float)$v['peso']<=0)throw \Illuminate\Validation\ValidationException::withMessages(['peso'=>'El peso de un servicio de lavado debe ser mayor que cero.']);
   if($modulo==='alternativas'){
    if((float)$v['valor_salvamento']>(float)$v['costo_inicial'])throw \Illuminate\Validation\ValidationException::withMessages(['valor_salvamento'=>'No puede superar el costo inicial.']);
-   if((float)$v['dep_mercado']>=1)throw \Illuminate\Validation\ValidationException::withMessages(['dep_mercado'=>'La caída debe expresarse en decimal menor que 1 (ej. 0.15).']);
+   $v['dep_mercado'] = (float) $v['dep_mercado'] / 100;
   }
-  if($modulo==='activos'&&(float)$v['valor_salvamento']>(float)$v['costo'])throw \Illuminate\Validation\ValidationException::withMessages(['valor_salvamento'=>'El salvamento no puede superar el costo.']);
+  if ($modulo === 'activos') {
+   $baseDepreciable = (float) $v['costo'] - (float) $v['valor_salvamento'];
+   if ($baseDepreciable < 0) {
+    throw \Illuminate\Validation\ValidationException::withMessages(['valor_salvamento' => 'El salvamento no puede superar el costo.']);
+   }
+   if ((float) $v['dep_acum_previa'] > $baseDepreciable) {
+    throw \Illuminate\Validation\ValidationException::withMessages(['dep_acum_previa' => 'La depreciación previa no puede superar el costo menos el salvamento.']);
+   }
+   if ((float) $v['dep_acum_previa'] > 0 &&
+       (!$v['dep_previa_hasta'] || !$v['fecha_adq'] || $v['dep_previa_hasta'] < $v['fecha_adq'] ||
+        $v['dep_previa_hasta'] !== Carbon::parse($v['dep_previa_hasta'])->endOfMonth()->toDateString())) {
+    throw \Illuminate\Validation\ValidationException::withMessages(['dep_previa_hasta' => 'Indica la fecha de adquisición y el último día del mes hasta el cual se reconoció la depreciación previa.']);
+   }
+  }
   if($modulo==='pendientes'&&(float)$v['abonado']>(float)$v['monto'])throw \Illuminate\Validation\ValidationException::withMessages(['abonado'=>'Los abonos no pueden superar el monto.']);
   return $v;
  }
  public function guardar(string $modulo,Request $r){
   $cfg=$this->modulo($modulo);$v=$this->recoger($r,$modulo,$cfg);
+  $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($r) : null;
   DB::transaction(function()use($r,$modulo,$v){
    $id=$r->filled('id')?$r->integer('id'):null;$modelo=$this->modelo($modulo);
    if($id){
@@ -120,7 +143,14 @@ class CatalogoController extends Controller {
    if($modulo==='servicios')C::recalcularCostos();
    C::log(ucfirst($modulo).' guardado',"#{$id}");
   });
-  return redirect()->route('catalogo',['modulo'=>$modulo])->with('ok','Registro guardado.');
+  $parametros = ['modulo' => $modulo];
+  if ($periodo) {
+   $fecha = Carbon::parse($v['fecha']);
+   $parametros += $v['fecha'] >= $periodo->desde && $v['fecha'] <= $periodo->hasta
+     ? $periodo->parametros()
+     : ['desde' => $fecha->copy()->startOfMonth()->toDateString(), 'hasta' => $fecha->endOfMonth()->toDateString()];
+  }
+  return redirect()->route('catalogo', $parametros)->with('ok', 'Registro guardado.');
  }
  public function borrar(string $modulo,int $id){
   $this->modulo($modulo);

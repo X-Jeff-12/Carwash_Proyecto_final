@@ -3,24 +3,25 @@
 @section('content')
 <header class="dashboard-hero">
     <h1>Panel de control <span>Car Wash Hernández</span></h1>
-    <p>Registro contable, costos y evaluación de inversiones con base en la información de octubre de 2026.</p>
+    <p>Registro contable, costos y evaluación de inversiones.</p>
 </header>
+<x-periodo-contable :periodo="$periodo" />
 
 @php
     $metrics = [
         ['Ingresos en libros', '$'.number_format($est['totales']['ingresos'], 2), 'blue', 'wash', 'bars'],
         ['Costos del período', '$'.number_format($est['totales']['costos'], 2), 'violet', 'coins', 'coins'],
         ['Resultado del período', '$'.number_format($est['utilidad'], 2), $est['utilidad'] >= 0 ? 'green' : 'red', 'trend', 'trend'],
-        ['Volumen de referencia', number_format($c['q'], 0).' vehículos', 'gold', 'car', 'car'],
+        [$costos['usaReferencia'] ? 'Volumen de referencia' : 'Lavados registrados', number_format($costos['base'], 2).' vehículos', 'gold', 'car', 'car'],
     ];
 
     $shortcuts = [
-        ['Ventas', 'Consulta las ventas y su estado contable', 'car', route('catalogo', ['modulo' => 'ventas'])],
-        ['Libro diario', 'Consulta los asientos y movimientos', 'book', route('diario')],
-        ['Costos por servicio', 'Desglose de costos y márgenes', 'cost', route('costos')],
-        ['Estados financieros', 'Estado de resultados y balance general', 'bars', route('estados')],
+        ['Ventas', 'Consulta las ventas y su estado contable', 'car', route('catalogo', ['modulo' => 'ventas'] + $periodo->parametros())],
+        ['Libro diario', 'Consulta los asientos y movimientos', 'book', route('diario', $periodo->parametros())],
+        ['Costos por servicio', 'Desglose de costos y márgenes', 'cost', route('costos', $periodo->parametros())],
+        ['Estados financieros', 'Estado de resultados y balance general', 'bars', route('estados', $periodo->parametros())],
         ['Comparar inversiones', 'Indicadores de las alternativas registradas', 'trend', route('comparar')],
-        ['Reportes y evidencias', 'Informe, fuentes y conciliación', 'evidence', route('reportes')],
+        ['Reportes y evidencias', 'Informe, fuentes y conciliación', 'evidence', route('reportes', $periodo->parametros())],
     ];
 @endphp
 
@@ -39,7 +40,7 @@
     <section class="dashboard-panel" aria-labelledby="dashboard-incomes">
         <header class="panel-heading">
             <h2 id="dashboard-incomes"><x-ui-icon name="bars" /> Ingresos en libros</h2>
-            <a class="panel-link" href="{{ route('estados') }}">Estados financieros <x-ui-icon name="chevron" /></a>
+            <a class="panel-link" href="{{ route('estados', $periodo->parametros()) }}">Estados financieros <x-ui-icon name="chevron" /></a>
         </header>
         @include('dashboard-income-chart', ['accounts' => $est['ingresos']])
     </section>
@@ -48,7 +49,7 @@
     <section class="dashboard-panel" aria-labelledby="dashboard-costs">
         <header class="panel-heading">
             <h2 id="dashboard-costs"><x-ui-icon name="cost" /> Rentabilidad por servicio</h2>
-            <a class="panel-link" href="{{ route('costos') }}">Ver detalle <x-ui-icon name="chevron" /></a>
+            <a class="panel-link" href="{{ route('costos', $periodo->parametros()) }}">Ver detalle <x-ui-icon name="chevron" /></a>
         </header>
         @if(!empty($costos['filas']))
             <div class="cost-summary-table">

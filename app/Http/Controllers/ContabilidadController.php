@@ -13,19 +13,28 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Services\ContabilidadService as C;
+use App\Services\PeriodoContable;
 
 class ContabilidadController extends Controller
 {
-    public function diario()
+    public function diario(Request $request)
     {
-        $asientos = Asiento::orderByDesc('fecha')->orderByDesc('id')->paginate(20);
+        $periodo = PeriodoContable::deSolicitud($request);
+        $consulta = Asiento::query();
+        if ($request->filled('asiento')) {
+            $asiento = Asiento::findOrFail($request->integer('asiento'));
+            $periodo = new PeriodoContable($asiento->fecha, $asiento->fecha);
+            $consulta->whereKey($asiento->id);
+        }
+        $asientos = $consulta->whereBetween('fecha', [$periodo->desde, $periodo->hasta])
+            ->orderByDesc('fecha')->orderByDesc('id')->paginate(20)->appends($periodo->parametros());
         $movs = Movimiento::join('cuentas as c', 'c.codigo', '=', 'movimientos.cuenta')
             ->select('movimientos.*', 'c.nombre')
             ->whereIn('movimientos.asiento_id', $asientos->pluck('id')->all())
             ->orderBy('movimientos.id')->get()->groupBy('asiento_id');
         $cuentas = Cuenta::orderBy('codigo')->get();
         $fuentes = Fuente::orderBy('id')->get();
-        return view('contabilidad.diario', compact('asientos', 'movs', 'cuentas', 'fuentes'));
+        return view('contabilidad.diario', compact('asientos', 'movs', 'cuentas', 'fuentes', 'periodo'));
     }
 
     public function guardar(AsientoRequest $r)
@@ -37,16 +46,22 @@ class ContabilidadController extends Controller
             $h = (float)($v['haber'][$i] ?? 0);
             if ($cta && ($d > 0 || $h > 0)) $lineas[] = ['cuenta' => $cta, 'debe' => $d, 'haber' => $h];
         }
-        C::asiento($v['fecha'], $v['descripcion'], $v['tipo'], $v['nivel'], $v['fuente_id'] ?? null, $lineas);
-        C::recalcularCostos();
-        return redirect()->route('diario')->with('ok', 'Asiento de partida doble guardado.');
+        $periodo = PeriodoContable::deSolicitud($r);
+        DB::transaction(function () use ($v, $lineas) {
+            C::asiento($v['fecha'], $v['descripcion'], $v['tipo'], $v['nivel'], $v['fuente_id'] ?? null, $lineas);
+            C::recalcularCostos();
+        });
+
+        return redirect()->route('diario', $periodo->parametros())->with('ok', 'Asiento de partida doble guardado.');
     }
 
     public function borrar(int $id)
     {
         $a = Asiento::findOrFail($id);
-        if ($a->origen === 'auto_dep') return back()->withErrors(['asiento' => 'El ajuste automático se administra desde Activos.']);
-        if (Venta::where('contabilizado', 1)->exists() && str_contains((string) $a->origen, 'ventas')) {
+        if (in_array($a->origen, ['auto_dep', 'auto_dep_legacy'], true)) {
+            return back()->withErrors(['asiento' => 'El ajuste automático se administra desde Activos.']);
+        }
+        if (in_array($a->origen, ['ventas', 'ventas_reconstruidas'], true) || Venta::where('asiento_id', $id)->exists()) {
             return back()->withErrors(['asiento' => 'Asiento asociado con ventas: no se puede borrar sin revertir operaciones.']);
         }
         if (Mantenimiento::where('asiento_id', $id)->exists() || PagoPersonal::where('asiento_id', $id)->exists()) {
@@ -57,49 +72,72 @@ class ContabilidadController extends Controller
         return back()->with('ok', 'Asiento eliminado.');
     }
 
-    public function mayor()
+    public function mayor(Request $request)
     {
+        $periodo = PeriodoContable::deSolicitud($request);
         $movs = Movimiento::join('asientos as a', 'a.id', '=', 'movimientos.asiento_id')
             ->join('cuentas as c', 'c.codigo', '=', 'movimientos.cuenta')
+            ->whereBetween('a.fecha', [$periodo->desde, $periodo->hasta])
             ->select('movimientos.*', 'a.fecha', 'a.descripcion', 'a.tipo', 'c.nombre as nombre_cuenta')
             ->orderBy('movimientos.cuenta')->orderBy('a.fecha')->orderBy('a.id')->get()->groupBy('cuenta');
         $cuentas = Cuenta::orderBy('codigo')->get()->keyBy('codigo');
-        return view('contabilidad.mayor', compact('movs', 'cuentas'));
+        return view('contabilidad.mayor', compact('movs', 'cuentas', 'periodo'));
     }
 
-    public function balanza() { $h = C::hoja(); return view('contabilidad.balanza', compact('h')); }
-    public function hoja() { $h = C::hoja(); return view('contabilidad.hoja', compact('h')); }
-    public function estados() { $e = C::estados(); $no = Asiento::where('nivel', '!=', 'confirmado')->count(); return view('contabilidad.estados', compact('e', 'no')); }
-
-    public function caja()
+    public function balanza(Request $request)
     {
+        $periodo = PeriodoContable::deSolicitud($request);
+        return view('contabilidad.balanza', ['h' => C::hoja($periodo), 'periodo' => $periodo]);
+    }
+
+    public function hoja(Request $request)
+    {
+        $periodo = PeriodoContable::deSolicitud($request);
+        return view('contabilidad.hoja', ['h' => C::hoja($periodo), 'periodo' => $periodo]);
+    }
+
+    public function estados(Request $request)
+    {
+        $periodo = PeriodoContable::deSolicitud($request);
+        $e = C::estados($periodo);
+        $no = Asiento::whereIn('tipo', ['normal', 'ajuste'])->where('nivel', '!=', 'confirmado')
+            ->where('fecha', '<=', $periodo->hasta)->count();
+
+        return view('contabilidad.estados', compact('e', 'no', 'periodo'));
+    }
+
+    public function caja(Request $request)
+    {
+        $periodo = PeriodoContable::deSolicitud($request);
         $lista = Movimiento::join('asientos as a', 'a.id', '=', 'movimientos.asiento_id')
             ->where('movimientos.cuenta', '1101')
-            ->orderBy('a.fecha')->orderBy('a.id')
+            ->whereBetween('a.fecha', [$periodo->desde, $periodo->hasta])
+            ->orderBy('a.fecha')->orderBy('a.id')->orderBy('movimientos.id')
             ->select('movimientos.*', 'a.fecha', 'a.descripcion', 'a.nivel')->get();
-        $saldo = 0;
+        $saldo = $saldoInicial = C::saldoInicialCaja($periodo);
         $filas = [];
         foreach ($lista as $r) {
             $saldo += (float) $r->debe - (float) $r->haber;
             $filas[] = ['mov' => $r, 'saldo' => $saldo];
         }
-        return view('contabilidad.caja', compact('filas', 'saldo'));
+        return view('contabilidad.caja', compact('filas', 'saldo', 'saldoInicial', 'periodo'));
     }
 
-    public function costos()
+    public function costos(Request $request)
     {
-        $c = C::costos();
-        $filas = C::saldos();
+        $periodo = PeriodoContable::deSolicitud($request);
+        $c = C::costos($periodo);
+        $filas = C::saldos(['normal', 'ajuste'], $periodo);
         $costos = array_values(array_filter($filas, fn($r) => in_array($r['tipo'], ['costo', 'gasto'])));
-        return view('costos', compact('c', 'costos'));
+        return view('costos', compact('c', 'costos', 'periodo'));
     }
 
     public function volumen(Request $r)
     {
         $v = $r->validate([
             'base_volumen'    => ['required', Rule::in(['promedio', 'conteo'])],
-            'dias_trabajo'    => 'required|numeric|min:0|max:31',
-            'veh_dia_promedio'=> 'required|numeric|min:0|max:1000'
+            'dias_trabajo'    => 'required|integer|min:0|max:31',
+            'veh_dia_promedio'=> 'required|numeric|decimal:0,2|min:0|max:1000'
         ]);
         DB::transaction(function () use ($v) {
             foreach ($v as $k => $valor) DB::table('config')->updateOrInsert(['k' => $k], ['v' => (string) $valor]);

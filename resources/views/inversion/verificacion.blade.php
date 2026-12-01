@@ -66,7 +66,7 @@
 <tr>
 <td>{{ $t }}</td>
 <td class="num">${{ number_format($e['flujo_di'][$t],2) }}</td>
-<td class="num">{{ number_format($factor,6) }}</td>
+<td class="num">{{ number_format($factor,2) }}</td>
 <td class="num">${{ number_format($vp,2) }}</td>
 </tr>
 @endfor
@@ -80,8 +80,8 @@
 <p><b>F&oacute;rmula:</b> Es la tasa <i>i*</i> que hace VPN = 0: &minus;I&#8320; + &sum; FNE&#8346; / (1+i*)<sup>t</sup> = 0</p>
 <p><b>M&eacute;todo:</b> Bisecci&oacute;n iterativa (300 iteraciones, tolerancia 10<sup>-9</sup>).</p>
 @if($e['di']['tir'] !== null)
-<p><b>Resultado del sistema:</b> TIR = {{ number_format($e['di']['tir']*100,4) }}%</p>
-<p><b>Verificaci&oacute;n:</b> VPN({{ number_format($e['di']['tir']*100,2) }}%) = ${{ number_format(\App\Services\FinanzasService::vpn($e['di']['tir'], $e['flujo_di']),4) }} &asymp; 0 &#10003;</p>
+<p><b>Resultado del sistema:</b> TIR = {{ number_format($e['di']['tir']*100,2) }}%</p>
+<p><b>Verificaci&oacute;n:</b> VPN({{ number_format($e['di']['tir']*100,2) }}%) = ${{ number_format(\App\Services\FinanzasService::vpn($e['di']['tir'], $e['flujo_di']),2) }} &asymp; 0 &#10003;</p>
 <p><b>Criterio:</b> TIR ({{ number_format($e['di']['tir']*100,2) }}%) {{ $e['di']['tir'] > $e['i'] ? '&gt;' : '&le;' }} TMAR ({{ number_format($e['i']*100,2) }}%) &rarr; {{ $e['di']['tir'] > $e['i'] ? 'Proyecto viable' : 'Proyecto NO viable' }}</p>
 @else
 <p><b>Resultado:</b> TIR no calculable (flujos no cambian de signo).</p>
@@ -92,15 +92,15 @@
 <p><b>F&oacute;rmula:</b> CAUE = VPN &times; (A/P, i, n) = VPN &times; [i(1+i)<sup>n</sup>] / [(1+i)<sup>n</sup> &minus; 1]</p>
 @php($ap = \App\Services\FinanzasService::ap($e['i'], $e['n']))
 <p><b>Desarrollo:</b></p>
-<p>Factor (A/P, {{ number_format($e['i']*100,2) }}%, {{ $e['n'] }}) = {{ number_format($e['i'],4) }} &times; (1+{{ number_format($e['i'],4) }})<sup>{{ $e['n'] }}</sup> / [(1+{{ number_format($e['i'],4) }})<sup>{{ $e['n'] }}</sup> &minus; 1] = {{ number_format($ap,6) }}</p>
-<p>CAUE = ${{ number_format($e['di']['vpn'],2) }} &times; {{ number_format($ap,6) }} = <b>${{ number_format($e['di']['caue'],2) }}</b></p>
+<p>Factor (A/P, {{ number_format($e['i']*100,2) }}%, {{ $e['n'] }}) = {{ number_format($ap,2) }} (redondeado)</p>
+<p>CAUE calculado con el factor completo = <b>${{ number_format($e['di']['caue'],2) }}</b></p>
 <p><b>Criterio:</b> CAUE {{ $e['di']['caue'] > 0 ? '&gt; 0 &rarr; Beneficio anual equivalente positivo' : '&le; 0 &rarr; Costo anual equivalente negativo' }}</p>
 
 {{-- B/C --}}
 <h3>4. B/C (Relaci&oacute;n Beneficio/Costo)</h3>
 <p><b>F&oacute;rmula:</b> B/C = VP(Beneficios) / VP(Costos)</p>
 @if($e['di']['bc'] !== null)
-<p><b>Resultado del sistema:</b> B/C = {{ number_format($e['di']['bc'],4) }}</p>
+<p><b>Resultado del sistema:</b> B/C = {{ number_format($e['di']['bc'],2) }}</p>
 <p><b>Criterio:</b> B/C {{ $e['di']['bc'] >= 1 ? '&ge; 1 &rarr; Proyecto viable' : '&lt; 1 &rarr; Proyecto NO viable' }}</p>
 @else
 <p><b>Resultado:</b> B/C no calculable (costos &asymp; 0).</p>
@@ -110,7 +110,7 @@
 @if(isset($e['di']['tirv']) && $e['di']['tirv'] !== null)
 <h3>5. TIRV / MIRR (Tasa Interna de Retorno Verdadera)</h3>
 <p><b>F&oacute;rmula:</b> TIRV = [&sum;Y&#8345;(1+TIO)<sup>T-n</sup> / (I&#8320; + &sum;C&#8345;(1+k)<sup>-n</sup>)]<sup>1/T</sup> &minus; 1</p>
-<p><b>Resultado del sistema:</b> TIRV = {{ number_format($e['di']['tirv']*100,4) }}%</p>
+<p><b>Resultado del sistema:</b> TIRV = {{ number_format($e['di']['tirv']*100,2) }}%</p>
 @endif
 
 </div>
@@ -120,17 +120,17 @@
 @if(auth()->user()->isEditor())
 <form method="POST" action="{{ route('verificacion.guardar') }}">@csrf
 <input type="hidden" name="alt_id" value="{{ $e['alt']['id'] }}">
-<div class="f">@foreach(['vpn'=>'VPN','tir'=>'TIR decimal (ej. 0.12)','caue'=>'CAUE','bc'=>'Beneficio / Costo'] as $k=>$label)
-<label>{{ $label }} (manual)<input name="{{ $k }}" type="number" step="0.000001" value="{{ $registro[$k]->valor??'' }}"></label>
+<div class="f">@foreach(['vpn'=>'VPN','tir'=>'TIR (%)','caue'=>'CAUE','bc'=>'Beneficio / Costo'] as $k=>$label)
+<label>{{ $label }} (manual)<input name="{{ $k }}" type="number" step="0.01" value="{{ old('alt_id') == $e['alt']['id'] ? old($k) : (isset($registro[$k]) ? number_format((float) $registro[$k]->valor * ($k === 'tir' ? 100 : 1), 2, '.', '') : '') }}"></label>
 @endforeach
 <label class="full">Procedimiento o referencia del c&aacute;lculo manual<textarea name="nota">{{ ($registro->first())->nota??'' }}</textarea></label></div><button class="btn">Guardar verificaci&oacute;n</button></form>
 @endif
 
 {{-- ═══ TABLA COMPARATIVA ═══ --}}
 <div class="scroll" style="margin-top:1rem"><table><thead><tr><th>Indicador</th><th class="num">Aplicaci&oacute;n (despu&eacute;s impuesto)</th><th class="num">Manual</th><th>Resultado</th></tr></thead><tbody>
-@foreach(['vpn'=>'VPN','tir'=>'TIR (decimal)','caue'=>'CAUE','bc'=>'B/C'] as $k=>$label)
+@foreach(['vpn'=>'VPN','tir'=>'TIR (%)','caue'=>'CAUE','bc'=>'B/C'] as $k=>$label)
 @php($app=$e['di'][$k])@php($man=$registro[$k]->valor??null)@php($tol=$k==='tir'?0.0001:0.01)
-<tr><td>{{ $label }}</td><td class="num">{{ $app===null?'N/D':number_format($app,6) }}</td><td class="num">{{ $man===null?'Pendiente':number_format($man,6) }}</td><td>@if($man===null||$app===null)<span class="tag warn">Sin validar</span>@elseif(abs($man-$app)<=$tol)<span class="tag ok">Coincide</span>@else<span class="tag bad">Diferencia</span>@endif</td></tr>
+<tr><td>{{ $label }}</td><td class="num">{{ $app===null?'N/D':number_format($k === 'tir' ? 100*$app : $app, 2).($k === 'tir' ? '%' : '') }}</td><td class="num">{{ $man===null?'Pendiente':number_format($k === 'tir' ? 100*$man : $man, 2).($k === 'tir' ? '%' : '') }}</td><td>@if($man===null||$app===null)<span class="tag warn">Sin validar</span>@elseif(abs($man-$app)<=$tol)<span class="tag ok">Coincide</span>@else<span class="tag bad">Diferencia</span>@endif</td></tr>
 @endforeach</tbody></table></div>
 </div>
 @empty<div class="card">Sin evaluaciones.</div>@endforelse

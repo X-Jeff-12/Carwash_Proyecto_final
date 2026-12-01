@@ -1,9 +1,10 @@
 @extends('layouts.app')
 @section('content')
 <h1>Libro diario · Partida doble</h1><p class="lead">Registra operaciones normales, ajustes o cierres. El Debe y Haber deben coincidir. Los asientos importados conservan su nivel de evidencia.</p>
+<x-periodo-contable :periodo="$periodo" />
 @if(auth()->user()->isEditor())
-<div class="card"><h2>Nuevo asiento</h2><form method="POST" action="{{ route('diario.guardar') }}">@csrf
-<div class="f"><label>Fecha<input type="date" name="fecha" value="{{ old('fecha',now()->toDateString()) }}" required></label>
+<div class="card"><h2>Nuevo asiento</h2><form method="POST" action="{{ route('diario.guardar', $periodo->parametros()) }}">@csrf
+<div class="f"><label>Fecha<input type="date" name="fecha" value="{{ old('fecha', $periodo->hasta) }}" required></label>
 <label>Tipo<select name="tipo"><option value="normal">Normal</option><option value="ajuste">Ajuste</option><option value="cierre">Cierre</option></select></label>
 <label>Nivel de evidencia<select name="nivel">@foreach(config('sic.niveles') as $k=>$v)<option value="{{ $k }}" @selected($k==='estimado')>{{ $v }}</option>@endforeach</select></label>
 <label>Fuente<select name="fuente_id"><option value="">Sin respaldo documental</option>@foreach($fuentes as $f)<option value="{{ $f->id }}">#{{ $f->id }} · {{ Str::limit($f->descripcion,65) }}</option>@endforeach</select></label>

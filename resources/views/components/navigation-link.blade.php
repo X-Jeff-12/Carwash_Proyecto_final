@@ -3,10 +3,16 @@
 @php
     [$name] = $destination;
     $module = $destination[1] ?? null;
+    $parametros = $module ? ['modulo' => $module] : [];
+    if (($name === 'catalogo' && $module === 'ventas') || in_array($name, ['dashboard', 'diario', 'mayor', 'balanza', 'hoja', 'estados', 'caja', 'costos', 'reportes', 'diagnostico', 'activos.depreciacion'], true)) {
+        if (request()->hasAny(['desde', 'hasta'])) {
+            $parametros += request()->only(['desde', 'hasta']);
+        }
+    }
 @endphp
 
 <a {{ $attributes->class(['on' => $active || $current]) }}
-   href="{{ route($name, $module ? ['modulo' => $module] : []) }}"
+   href="{{ route($name, $parametros) }}"
    data-loading-page="{{ $name }}"
    @if($current) aria-current="{{ $current }}" @endif
    @if($module)

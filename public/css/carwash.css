@@ -1042,3 +1042,19 @@
 }
 
 .skip-to-content:focus { transform: none; }
+
+.periodo-contable {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+}
+
+.periodo-contable .actions { margin: 0; }
+
+@media screen {
+  .dashboard-page .periodo-contable {
+    background: #0c263b;
+    border-color: #2b4e70;
+  }
+
+  .dashboard-page .periodo-contable label { color: var(--wash-text); }
+}

@@ -2,7 +2,7 @@
 @section('content')
 <h1>Analisis defensor vs. retador</h1>
 <p class="lead">Compara el CAUE de conservar el equipo actual (defensor) contra adquirir una alternativa nueva (retador). El defensor se evalúa a su valor de mercado actual, no al valor en libros. Se elige la opción con menor CAUE.</p>
-<div class="noticia"><b>TMAR aplicada:</b> {{ $cfg['tmar'] ?? 12 }}%. Los activos sin valor de mercado registrado usan una estimación basada en caída anual del 15%.</div>
+<div class="noticia"><b>TMAR aplicada:</b> {{ number_format((float) ($cfg['tmar'] ?? 12), 2) }}%. Los activos sin valor de mercado registrado usan una estimación basada en caída anual del 15%.</div>
 @forelse($resultados as $idx => $r)
 <div class="card">
 @if(isset($r['error']))

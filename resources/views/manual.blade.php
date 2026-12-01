@@ -26,15 +26,15 @@
     </ul>
     <h3>Contabilizar las ventas</h3>
     <ol>
-        <li>En <b>Ventas</b>, pulsa <b>Revisar lote</b> para ver todas las ventas pendientes y los movimientos del asiento.</li>
+        <li>En <b>Ventas</b>, pulsa <b>Revisar lote</b> para revisar las ventas pendientes del período y los movimientos del asiento. Selecciona un solo mes por lote.</li>
         <li>Abre <b>Consultar libro diario</b> y comprueba si las ventas ya forman parte de los ingresos reconstruidos.</li>
-        <li>Elige la fecha, marca la casilla de verificación y pulsa <b>Confirmar asiento</b>. El número del asiento aparecerá al volver a Ventas.</li>
+        <li>Elige la fecha, marca la casilla de verificación y pulsa <b>Confirmar asiento</b>. El enlace al asiento quedará en la fila de cada venta contabilizada.</li>
     </ol>
 </section>
 
 <section class="card">
     <h2><a href="{{ route('diario') }}">Contabilidad</a></h2>
-    <p><b>Movimientos.</b> Registra asientos normales, de ajuste o de cierre en el Libro diario. El sistema valida que el Debe y el Haber cuadren. Consulta los movimientos por cuenta en el Libro mayor y el saldo acumulado de la cuenta 1101 en Caja.</p>
+    <p><b>Movimientos.</b> Registra asientos normales, de ajuste o de cierre en el Libro diario. El sistema valida que el Debe y el Haber cuadren. Consulta los movimientos por cuenta en el Libro mayor y los saldos inicial y final de la cuenta 1101 en Caja. Usa Desde y Hasta para cambiar el período.</p>
     <p><b>Cierre contable.</b> Comprueba los saldos en la Balanza de comprobación, revisa la Hoja de trabajo de 10 columnas y consulta el Estado de resultados y el Balance general en Estados financieros.</p>
 </section>
 

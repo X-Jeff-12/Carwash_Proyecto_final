@@ -3,7 +3,18 @@
 
 @section('content')
 @php
-    $lista = route('catalogo', ['modulo' => $modulo]);
+    $parametros = ['modulo' => $modulo] + ($periodo?->parametros() ?? []);
+    $lista = route('catalogo', $parametros);
+    $tiposNumericos = ['money', 'percent', 'number', 'integer', 'count'];
+    $formatear = static function ($valor, string $tipo, bool $esInput = false) use ($tiposNumericos) {
+        if (!in_array($tipo, $tiposNumericos, true) || !is_numeric($valor)) {
+            return $valor;
+        }
+        $numero = (float) $valor * ($tipo === 'percent' ? 100 : 1);
+        $entero = in_array($tipo, ['integer', 'count'], true) && ($esInput || floor($numero) === $numero);
+        $texto = number_format($numero, $entero ? 0 : 2, '.', $esInput ? '' : ',');
+        return $esInput ? $texto : ($tipo === 'money' ? '$'.$texto : ($tipo === 'percent' ? $texto.'%' : $texto));
+    };
     $esVentas = $modulo === 'ventas';
     $columnas = array_slice($cfg['campos'], 0, 5, true);
     $tituloFormulario = $ed ? 'Editar registro #'.$ed->id : ($esVentas ? 'Registrar venta' : 'Nuevo registro');
@@ -13,13 +24,14 @@
     <h1>{{ $tituloFormulario }}</h1>
     <p class="lead">{{ $cfg['titulo'] }} · {{ $cfg['descripcion'] }}</p>
     <div class="card">
-        <form method="POST" action="{{ route('catalogo.guardar', ['modulo' => $modulo]) }}">
+        <form method="POST" action="{{ route('catalogo.guardar', $parametros) }}">
             @csrf
             <input type="hidden" name="id" value="{{ $ed->id ?? '' }}">
             <div class="f">
                 @foreach($cfg['campos'] as $campo => [$etiqueta, $tipo])
                     @php
-                        $valor = old($campo, $ed->$campo ?? '');
+                        $porDefecto = $esVentas && $campo === 'fecha' ? $periodo->hasta : '';
+                        $valor = old($campo, $formatear($ed->$campo ?? $porDefecto, $tipo, true));
                     @endphp
                     <label @class(['full' => $tipo === 'textarea'])>
                         {{ $etiqueta }}
@@ -58,10 +70,15 @@
                             </select>
                         @else
                             @php
-                                $numerico = in_array($tipo, ['number', 'integer'], true);
+                                $numerico = in_array($tipo, $tiposNumericos, true);
                             @endphp
                             <input type="{{ $numerico ? 'number' : $tipo }}" name="{{ $campo }}" value="{{ $valor }}"
-                                @if($numerico) step="{{ $tipo === 'number' ? '0.0001' : '1' }}" @endif>
+                                @if($numerico)
+                                    step="{{ in_array($tipo, ['integer','count'], true) ? '1' : '0.01' }}"
+                                    min="{{ $tipo === 'integer' || ($esVentas && $campo === 'cantidad') ? 1 : ($esVentas && $campo === 'precio_unit' ? '0.01' : 0) }}"
+                                    @if($tipo === 'percent') max="99.99" @endif
+                                @endif
+                                @required($esVentas && in_array($campo, ['fecha','cantidad','precio_unit'], true))>
                         @endif
                     </label>
                 @endforeach
@@ -103,10 +120,14 @@
     <div class="catalog-heading">
         <h1>{{ $cfg['titulo'] }}</h1>
         @if($puedeEditar)
-            <a class="btn" href="{{ route('catalogo', ['modulo' => $modulo, 'nuevo' => 1]) }}">{{ $esVentas ? 'Registrar venta' : 'Nuevo registro' }}</a>
+            <a class="btn" href="{{ route('catalogo', $parametros + ['nuevo' => 1]) }}">{{ $esVentas ? 'Registrar venta' : 'Nuevo registro' }}</a>
         @endif
     </div>
     <p class="lead">{{ $cfg['descripcion'] }}</p>
+
+    @if($esVentas)
+        <x-periodo-contable :periodo="$periodo" />
+    @endif
 
     @if($esVentas && $puedeEditar)
         <div class="card">
@@ -114,9 +135,9 @@
             <p>{{ $ventasPendientes === 1 ? '1 venta pendiente de contabilizar.' : $ventasPendientes.' ventas pendientes de contabilizar.' }}</p>
             <div class="actions">
                 @if($ventasPendientes)
-                    <a class="btn sec" href="{{ route('ventas.revisar') }}" data-loading-page="ventas.revisar">Revisar lote</a>
+                    <a class="btn sec" href="{{ route('ventas.revisar', $periodo->parametros()) }}" data-loading-page="ventas.revisar">Revisar lote</a>
                 @endif
-                <a class="btn sec" href="{{ route('diario') }}">Consultar libro diario</a>
+                <a class="btn sec" href="{{ route('diario', $periodo->parametros()) }}">Consultar libro diario</a>
             </div>
         </div>
     @endif
@@ -143,12 +164,18 @@
                         @if($esVentas)
                             <td>{{ $r->fecha }}</td>
                             <td>{{ $r->servicio?->nombre ?? 'Servicio no disponible' }}</td>
-                            <td class="num">{{ $r->cantidad }}</td>
+                            <td class="num">{{ $formatear($r->cantidad ?? 0, 'count') }}</td>
                             <td class="num">${{ number_format($r->subtotal(), 2) }}</td>
-                            <td><span @class(['tag', 'ok' => $r->contabilizado, 'warn' => !$r->contabilizado])>{{ $r->contabilizado ? 'Contabilizada' : 'Pendiente' }}</span></td>
+                            <td><span @class(['tag', 'ok' => $r->contabilizado, 'warn' => !$r->contabilizado])>{{ $r->contabilizado ? 'Contabilizada' : 'Pendiente' }}</span>
+                                @if($r->asiento_id)
+                                    <a href="{{ route('diario', ['asiento' => $r->asiento_id]) }}">Asiento #{{ $r->asiento_id }}</a>
+                                @elseif($r->contabilizado)
+                                    <small class="muted">Sin vínculo histórico</small>
+                                @endif
+                            </td>
                         @else
                             @foreach($columnas as $campo => $def)
-                                <td>{{ Str::limit((string) ($r->$campo ?? ''), 65) }}</td>
+                                <td>{{ Str::limit((string) $formatear($r->$campo ?? '—', $def[1]), 65) }}</td>
                             @endforeach
                         @endif
                         <td>
@@ -157,13 +184,12 @@
                                 <ul>
                                     @foreach($cfg['campos'] as $campo => $def)
                                         @php
-                                            $valor = $r->$campo ?? '—';
+                                            $valor = $formatear($r->$campo ?? '—', $def[1]);
                                         @endphp
                                         @if($esVentas)
                                             @php
                                                 $valor = match ($campo) {
                                                     'servicio_id' => $r->servicio?->nombre ?? 'Servicio no disponible',
-                                                    'precio_unit' => '$'.number_format($r->precio_unit, 2),
                                                     'domicilio' => $r->domicilio ? 'Sí' : 'No',
                                                     default => $valor,
                                                 };
@@ -175,7 +201,7 @@
                             </details>
                             @if($puedeEditar && (!$esVentas || !$r->contabilizado))
                                 <div class="actions">
-                                    <a class="btn sec sm" href="{{ route('catalogo', ['modulo' => $modulo, 'editar' => $r->id]) }}">Editar</a>
+                                    <a class="btn sec sm" href="{{ route('catalogo', $parametros + ['editar' => $r->id]) }}">Editar</a>
                                     <form method="POST" action="{{ route('catalogo.borrar', ['modulo' => $modulo, 'id' => $r->id]) }}" onsubmit="return confirm('¿Eliminar el registro #{{ $r->id }}?')">
                                         @csrf
                                         @method('DELETE')

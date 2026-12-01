@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('content')
-<h1>Libro mayor y cuentas T</h1><p class="lead">Todos los movimientos agrupados por cuenta. Saldo positivo equivale a saldo deudor.</p>
+<h1>Libro mayor y cuentas T</h1><p class="lead">Movimientos del período agrupados por cuenta. Los totales reflejan la actividad del rango.</p>
+<x-periodo-contable :periodo="$periodo" />
 @forelse($movs as $codigo=>$lista)
 <details class="card"><summary><strong>{{ $codigo }} · {{ $cuentas[$codigo]->nombre??'Cuenta' }}</strong> — {{ count($lista) }} movimientos</summary>
 <div class="scroll"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>

@@ -27,8 +27,9 @@ td:first-child,th:first-child{text-align:left}
 </style>
 </head>
 <body>
+<p class="meta">Período contable {{ $periodo->desde }} al {{ $periodo->hasta }}</p>
 <h1>{{ $cfg['empresa'] ?? 'Car Wash Hernández' }}</h1>
-<p class="meta">Reporte generado: {{ now()->format('d/m/Y H:i') }} &nbsp;|&nbsp; TMAR: {{ $cfg['tmar'] ?? 12 }}% &nbsp;|&nbsp; ISR: {{ $cfg['isr'] ?? 30 }}%</p>
+<p class="meta">Reporte generado: {{ now()->format('d/m/Y H:i') }} &nbsp;|&nbsp; TMAR: {{ number_format((float) ($cfg['tmar'] ?? 12), 2) }}% &nbsp;|&nbsp; ISR: {{ number_format((float) ($cfg['isr'] ?? 30), 2) }}%</p>
 
 {{-- ===== ESTADOS FINANCIEROS ===== --}}
 <div class="section">
@@ -151,7 +152,7 @@ $maxCosto = $maxCosto > 0 ? $maxCosto : 1;
 <td class="right">{{ number_format($e2['di']['vpn'], 2) }}</td>
 <td class="right">{{ $e2['di']['tir'] !== null ? number_format($e2['di']['tir']*100, 2) : '—' }}</td>
 <td class="right">{{ number_format($e2['di']['caue'], 2) }}</td>
-<td class="right">{{ $e2['di']['bc'] !== null ? number_format($e2['di']['bc'], 4) : '—' }}</td>
+<td class="right">{{ $e2['di']['bc'] !== null ? number_format($e2['di']['bc'], 2) : '—' }}</td>
 <td class="right">{{ isset($e2['di']['tirv']) && $e2['di']['tirv'] !== null ? number_format($e2['di']['tirv']*100, 2) : '—' }}</td>
 <td class="center">{{ $e2['di']['vpn'] > 0 ? '✓ Viable' : '✗ No viable' }}</td>
 </tr>

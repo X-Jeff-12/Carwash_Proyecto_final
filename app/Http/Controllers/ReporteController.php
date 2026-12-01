@@ -6,12 +6,24 @@ use App\Services\ContabilidadService as C;
 use App\Models\Bitacora;
 
 use App\Services\SimpleXlsx;
+use App\Services\PeriodoContable;
 
 class ReporteController extends Controller {
- public function index(){
-  $cfg=C::cfg();$e=C::estados();$costos=C::costos();$diag=C::conciliacion();
-  $inversion=InversionController::calculos();
-  return view('reportes',compact('cfg','e','costos','diag','inversion'));
+ private function datos(Request $request): array
+ {
+   $periodo = PeriodoContable::deSolicitud($request);
+   $cfg = C::cfg();
+   $e = C::estados($periodo);
+   $costos = C::costos($periodo);
+   $diag = C::conciliacion($periodo);
+   $inversion = InversionController::calculos();
+
+   return compact('cfg', 'e', 'costos', 'diag', 'inversion', 'periodo');
+ }
+
+ public function index(Request $request)
+ {
+   return view('reportes', $this->datos($request));
  }
  public function historial(){ $filas=Bitacora::orderByDesc('id')->paginate(40);return view('historial',compact('filas')); }
  public function respaldo(){
@@ -22,10 +34,9 @@ class ReporteController extends Controller {
  }
 
  /** T12: Exportar reporte PDF con DomPDF */
- public function exportarPdf(){
-   $cfg=C::cfg();$e=C::estados();$costos=C::costos();
-   $inversion=InversionController::calculos();
-   $html=view('reportes.pdf',compact('cfg','e','costos','inversion'))->render();
+ public function exportarPdf(Request $request)
+ {
+   $html = view('reportes.pdf', $this->datos($request))->render();
    $dompdf=new \Dompdf\Dompdf(['isRemoteEnabled'=>false,'defaultFont'=>'Helvetica']);
    $dompdf->loadHtml($html);
    $dompdf->setPaper('letter','portrait');
@@ -35,53 +46,74 @@ class ReporteController extends Controller {
  }
 
  /** T12: Exportar reporte Excel (.xlsx) sin dependencias externas */
- public function exportarExcel(){
-   $cfg=C::cfg();$e=C::estados();$costos=C::costos();
-   $inversion=InversionController::calculos();
-   $xlsx=new SimpleXlsx();
+ public function exportarExcel(Request $request)
+ {
+   ['periodo' => $periodo, 'e' => $e, 'costos' => $costos, 'diag' => $diag, 'inversion' => $inversion] = $this->datos($request);
+   $xlsx = new SimpleXlsx();
 
-   // Hoja 1: Estado de Resultados
-   $filas=[['Cuenta','Tipo','Saldo']];
-   foreach($e['cuentas'] as $c){$filas[]=[$c['codigo'].' '.$c['nombre'],$c['tipo'],(float)$c['saldo']];}
-   $filas[]=['','Ingresos totales',(float)$e['totales']['ingresos']];
-   $filas[]=['','Costos totales',(float)$e['totales']['costos']];
-   $filas[]=['','Gastos totales',(float)$e['totales']['gastos']];
-   $filas[]=['','Utilidad del periodo',(float)$e['utilidad']];
-   $xlsx->addSheet('Estados Financieros',$filas);
-
-   // Hoja 2: Costos por servicio
-   $filas2=[['Servicio','Peso','MD','MOD','CIF','Costo total','Precio','Margen']];
-   foreach($costos['filas'] as $f){
-    $ct=(float)$f['md']+(float)$f['mod']+(float)$f['cif'];
-    $filas2[]=[$f['nombre'],(float)$f['peso'],(float)$f['md'],(float)$f['mod'],(float)$f['cif'],$ct,(float)$f['precio'],(float)$f['precio']-$ct];
+   $resumen = [
+     ['Concepto', 'Valor'],
+     ['Período desde', $periodo->desde],
+     ['Período hasta', $periodo->hasta],
+     ['Ingresos en libros', $e['totales']['ingresos']],
+     ['Saldo inicial de caja', C::saldoInicialCaja($periodo)],
+     ['Ventas individuales registradas', $diag['detalleVentas']],
+   ];
+   if ($diag['usaReferencia']) {
+     $resumen[] = ['Lavados y adicionales por conteo', (float) ($diag['ingVeh'] + $diag['ingAd'])];
+     $resumen[] = ['Lavados y adicionales en libros', (float) $diag['lavadoLibro']];
+     $resumen[] = ['Aromatizantes por conteo', (float) $diag['aroma']];
+     $resumen[] = ['Aromatizantes en libros', (float) $diag['productosLibro']];
+     $resumen[] = ['Desglose estimado por conteo', $diag['conteo']];
+     $resumen[] = ['Diferencia del libro frente al desglose', $diag['diferencia_conteo']];
    }
-   $filas2[]=['TOTAL','',(float)$costos['totales']['md'],(float)$costos['totales']['mod'],(float)$costos['totales']['cif'],(float)$costos['totales']['md']+(float)$costos['totales']['mod']+(float)$costos['totales']['cif'],'',''];
-   $xlsx->addSheet('Costos',$filas2);
+   $xlsx->addSheet('Período y conciliación', $resumen);
 
-   // Hoja 3: Evaluación económica
-   $filas3=[['Alternativa','Inversión','Vida útil','VPN AI','TIR AI','VPN DI','TIR DI','CAUE DI','B/C DI','TIRV DI','Nivel']];
-   foreach($inversion['evals'] as $alt){
-    $filas3[]=[$alt['alt']['nombre'],(float)$alt['alt']['costo_inicial'],(int)$alt['n'],
-     (float)$alt['ai']['vpn'],$alt['ai']['tir']!==null?(float)$alt['ai']['tir']:'N/D',
-     (float)$alt['di']['vpn'],$alt['di']['tir']!==null?(float)$alt['di']['tir']:'N/D',
-     (float)$alt['di']['caue'],$alt['di']['bc']!==null?(float)$alt['di']['bc']:'N/D',
-     isset($alt['di']['tirv'])&&$alt['di']['tirv']!==null?(float)$alt['di']['tirv']:'N/D',
-     $alt['alt']['nivel']??''];
+   $resultados = [['Sección', 'Código', 'Cuenta', 'Importe']];
+   foreach (['ingresos' => 'Ingresos', 'costos' => 'Costos', 'gastos' => 'Gastos'] as $grupo => $etiqueta) {
+     foreach ($e[$grupo] as $cuenta) {
+       $resultados[] = [$etiqueta, (string) $cuenta['codigo'], $cuenta['nombre'], (float) $cuenta['valor']];
+     }
+     $resultados[] = [$etiqueta, '', 'Total', (float) $e['totales'][$grupo]];
    }
-   $xlsx->addSheet('Evaluación',$filas3);
+   $resultados[] = ['Resultado', '', 'Utilidad bruta', $e['utilidad_bruta']];
+   $resultados[] = ['Resultado', '', 'Utilidad neta', $e['utilidad']];
+   $xlsx->addSheet('Estado de resultados', $resultados);
 
-   // Hoja 4: Flujos de efectivo por alternativa
-   foreach($inversion['evals'] as $alt){
-    $nombre=substr($alt['alt']['nombre'],0,25);
-    $filasF=[['Año','Ingreso','Costo','Depreciación','UAI','Impuesto','FNE','Salvamento','Flujo DI']];
-    $filasF[]=[0,'','','','','','','',(float)$alt['flujo_di'][0]];
-    foreach($alt['filas_di'] as $fila){
-     $filasF[]=[(int)$fila['anio'],(float)$fila['ingreso'],(float)$fila['costo'],(float)$fila['dep'],
-      (float)$fila['uai'],(float)$fila['imp'],(float)$fila['fne'],(float)$fila['salv'],
-      (float)$alt['flujo_di'][$fila['anio']]];
-    }
-    $xlsx->addSheet('Flujos '.$nombre,$filasF);
+   $balance = [['Sección', 'Código', 'Cuenta', 'Importe']];
+   foreach (['activos' => 'Activos', 'pasivos' => 'Pasivos', 'patrimonio' => 'Patrimonio'] as $grupo => $etiqueta) {
+     foreach ($e[$grupo] as $cuenta) {
+       $balance[] = [$etiqueta, (string) $cuenta['codigo'], $cuenta['nombre'], (float) $cuenta['valor']];
+     }
+     $balance[] = [$etiqueta, '', 'Total', (float) $e['totales'][$grupo]];
    }
+   $balance[] = ['Patrimonio', '', 'Resultado del período', $e['utilidad']];
+   $balance[] = ['Balance', '', 'Diferencia', $e['cuadre']];
+   $xlsx->addSheet('Balance general', $balance);
+
+   $filas = [['Servicio', 'Peso', 'MD', 'MOD', 'CIF', 'Costo unitario', 'Precio', 'Margen']];
+   foreach ($costos['filas'] as $f) {
+     $filas[] = [$f['nombre'], $f['peso'], $f['md'], $f['mod'], $f['cif'], $f['costo'], $f['precio'], $f['margen']];
+   }
+   ['md' => $md, 'mod' => $mod, 'cif' => $cif] = $costos['totales'];
+   $filas[] = ['Totales del período', '', $md, $mod, $cif, $md + $mod + $cif, '', ''];
+   $xlsx->addSheet('Costos', $filas);
+
+   $evaluacion = [['Alternativa', 'Inversión', 'Vida útil', 'VPN AI', 'TIR AI', 'VPN DI', 'TIR DI', 'CAUE DI', 'B/C DI', 'TIRV DI', 'Nivel']];
+   $flujos = [['Alternativa', 'Año', 'Ingreso', 'Costo', 'Depreciación', 'UAI', 'Impuesto', 'FNE', 'Salvamento', 'Flujo DI']];
+   foreach ($inversion['evals'] as $alt) {
+     $nombre = $alt['alt']['nombre'];
+     $evaluacion[] = [$nombre, (float) $alt['alt']['costo_inicial'], (int) $alt['n'],
+       $alt['ai']['vpn'], $alt['ai']['tir'] ?? 'N/D', $alt['di']['vpn'], $alt['di']['tir'] ?? 'N/D',
+       $alt['di']['caue'], $alt['di']['bc'] ?? 'N/D', $alt['di']['tirv'] ?? 'N/D', $alt['alt']['nivel'] ?? ''];
+     $flujos[] = [$nombre, 0, '', '', '', '', '', '', '', $alt['flujo_di'][0]];
+     foreach ($alt['filas_di'] as $fila) {
+       $flujos[] = [$nombre, (int) $fila['anio'], $fila['ingreso'], $fila['costo'], $fila['dep'], $fila['uai'],
+         $fila['imp'], $fila['fne'], $fila['salv'], $alt['flujo_di'][$fila['anio']]];
+     }
+   }
+   $xlsx->addSheet('Evaluación', $evaluacion, [4, 6, 9]);
+   $xlsx->addSheet('Flujos', $flujos);
 
    $content=$xlsx->generate();
    return response($content,200,[

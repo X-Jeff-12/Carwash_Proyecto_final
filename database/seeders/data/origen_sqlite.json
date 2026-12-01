@@ -57,6 +57,14 @@
       "v": "2026-10-31"
     },
     {
+      "k": "referencia_inicio",
+      "v": "2026-10-01"
+    },
+    {
+      "k": "referencia_fin",
+      "v": "2026-10-31"
+    },
+    {
       "k": "tmar",
       "v": "12"
     },
@@ -419,7 +427,7 @@
       "fuente_id": 1,
       "demo": 0,
       "nivel": "supuesto",
-      "origen": null
+      "origen": "ventas_reconstruidas"
     },
     {
       "id": 3,
@@ -529,7 +537,7 @@
       "fuente_id": 1,
       "demo": 0,
       "nivel": "supuesto",
-      "origen": "auto_dep"
+      "origen": "auto_dep_legacy"
     }
   ],
   "movimientos": [

@@ -7,7 +7,7 @@ class AsientoRequest extends FormRequest {
     public function authorize(): bool { return true; }
     public function rules(): array {
         return [
-            'fecha'       => 'required|date',
+            'fecha'       => 'required|date_format:Y-m-d',
             'descripcion' => 'required|string|max:2000',
             'tipo'        => ['required', Rule::in(['normal', 'ajuste', 'cierre'])],
             'nivel'       => ['required', Rule::in(array_keys(config('sic.niveles')))],
@@ -15,9 +15,9 @@ class AsientoRequest extends FormRequest {
             'cuenta'      => 'required|array|min:2',
             'cuenta.*'    => 'nullable|exists:cuentas,codigo',
             'debe'        => 'required|array',
-            'debe.*'      => 'nullable|numeric|min:0',
+            'debe.*'      => 'nullable|numeric|decimal:0,2|min:0',
             'haber'       => 'required|array',
-            'haber.*'     => 'nullable|numeric|min:0',
+            'haber.*'     => 'nullable|numeric|decimal:0,2|min:0',
         ];
     }
     public function messages(): array {

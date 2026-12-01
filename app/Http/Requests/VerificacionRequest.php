@@ -7,10 +7,10 @@ class VerificacionRequest extends FormRequest {
     public function rules(): array {
         return [
             'alt_id' => 'required|exists:alternativas,id',
-            'vpn'    => 'nullable|numeric',
-            'tir'    => 'nullable|numeric',
-            'caue'   => 'nullable|numeric',
-            'bc'     => 'nullable|numeric',
+            'vpn'    => 'nullable|numeric|decimal:0,2',
+            'tir'    => 'nullable|numeric|decimal:0,2',
+            'caue'   => 'nullable|numeric|decimal:0,2',
+            'bc'     => 'nullable|numeric|decimal:0,2',
             'nota'   => 'nullable|string|max:1500',
         ];
     }

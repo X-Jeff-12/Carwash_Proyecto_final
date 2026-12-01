@@ -3,15 +3,24 @@
 
 @section('content')
 <h1>Revisar lote de ventas</h1>
-<p class="lead">Este lote reúne todas las ventas pendientes que aparecerán en un solo asiento del libro diario.</p>
+<p class="lead">Revisa las ventas pendientes del período elegido antes de generar el asiento del libro diario.</p>
+
+<x-periodo-contable :periodo="$periodo" />
 
 <div class="actions">
-    <a class="btn sec" href="{{ route('catalogo', ['modulo' => 'ventas']) }}">Volver a ventas</a>
-    <a class="btn sec" href="{{ route('diario') }}" target="_blank" rel="noopener">Consultar libro diario (nueva pestaña)</a>
+    <a class="btn sec" href="{{ route('catalogo', ['modulo' => 'ventas'] + $periodo->parametros()) }}">Volver a ventas</a>
+    <a class="btn sec" href="{{ route('diario', $periodo->parametros()) }}" target="_blank" rel="noopener">Consultar libro diario (nueva pestaña)</a>
 </div>
 
+@if($bloqueadas->isNotEmpty())
+    <div class="noticia" role="status">
+        <strong>{{ $bloqueadas->count() }} ventas excluidas.</strong> Ya existe un asiento de ingresos reconstruidos para su mes.
+        <a href="{{ route('diagnostico', $periodo->parametros()) }}">Consultar conciliación</a>.
+    </div>
+@endif
+
 @if($ventas->isEmpty())
-    <p class="card">No hay ventas pendientes de contabilizar.</p>
+    <p class="card">No hay ventas disponibles para contabilizar en este período.</p>
 @else
     @if($aviso)
         <p class="banner danger" role="alert">{{ $aviso }}</p>
@@ -27,7 +36,7 @@
                             <td>{{ $venta->id }}</td>
                             <td>{{ $venta->fecha }}</td>
                             <td>{{ $venta->servicio?->nombre ?? 'Servicio no disponible' }}</td>
-                            <td class="num">{{ $venta->cantidad }}</td>
+                            <td class="num">{{ number_format((float) $venta->cantidad, floor((float) $venta->cantidad) === (float) $venta->cantidad ? 0 : 2) }}</td>
                             <td class="num">${{ number_format($venta->precio_unit, 2) }}</td>
                             <td class="num">${{ number_format($venta->subtotal(), 2) }}</td>
                         </tr>
@@ -63,8 +72,10 @@
             <form method="POST" action="{{ route('ventas.contabilizar') }}">
                 @csrf
                 <input type="hidden" name="revision" value="{{ $revision }}">
+                <input type="hidden" name="desde" value="{{ $periodo->desde }}">
+                <input type="hidden" name="hasta" value="{{ $periodo->hasta }}">
                 <div class="f">
-                    <label>Fecha del asiento <input type="date" name="fecha" value="{{ old('fecha', now()->toDateString()) }}" required></label>
+                    <label>Fecha del asiento <input type="date" name="fecha" value="{{ old('fecha', $fechaMax) }}" min="{{ $fechaMin }}" max="{{ $fechaMax }}" required></label>
                 </div>
                 <p class="noticia">Compara este lote con los ingresos reconstruidos del período. Si ya están incluidos en el libro diario, esta acción duplicaría los ingresos.</p>
                 <label class="sales-review-check">
@@ -73,7 +84,7 @@
                 </label>
                 <div class="actions">
                     <button class="btn" type="submit">Confirmar asiento</button>
-                    <a class="btn sec" href="{{ route('catalogo', ['modulo' => 'ventas']) }}">Cancelar</a>
+                    <a class="btn sec" href="{{ route('catalogo', ['modulo' => 'ventas'] + $periodo->parametros()) }}">Cancelar</a>
                 </div>
             </form>
         </section>

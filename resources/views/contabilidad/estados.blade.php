@@ -1,7 +1,9 @@
 @extends('layouts.app')
 @section('content')
 <h1>Estados financieros del periodo</h1>
+<x-periodo-contable :periodo="$periodo" />
 @if($no>0)<div class="noticia"><strong>Atención:</strong> hay {{ $no }} asientos que no tienen nivel «confirmado». Los siguientes resultados son una reconstrucción académica, no estados certificados.</div>@endif
+<p class="muted">El resultado usa los movimientos del período antes del cierre. El balance incluye los saldos de apertura.</p>
 <div class="grid-2">
 <div class="card"><h2>Estado de resultados</h2>
 @foreach(['ingresos'=>'Ingresos','costos'=>'Costos','gastos'=>'Gastos'] as $key=>$label)<h3>{{ $label }}</h3><div class="scroll"><table><tbody>@foreach($e[$key] as $row)<tr><td>{{ $row['nombre'] }}</td><td class="num">{{ number_format($row['valor'],2) }}</td></tr>@endforeach

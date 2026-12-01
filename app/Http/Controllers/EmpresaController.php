@@ -44,6 +44,8 @@ class EmpresaController extends Controller
                     }
                 }
             }
+            C::regenerarAjusteDepreciacion();
+            C::recalcularCostos();
             C::log('Empresa y parámetros actualizados', 'El usuario modificó parámetros de la evaluación');
         });
 

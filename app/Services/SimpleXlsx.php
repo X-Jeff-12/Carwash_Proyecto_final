@@ -10,9 +10,9 @@ class SimpleXlsx
 {
     private array $sheets = [];
 
-    public function addSheet(string $name, array $rows): self
+    public function addSheet(string $name, array $rows, array $porcentajes = []): self
     {
-        $this->sheets[] = ['name' => substr($name, 0, 31), 'rows' => $rows];
+        $this->sheets[] = ['name' => mb_substr($name, 0, 31), 'rows' => $rows, 'porcentajes' => $porcentajes];
         return $this;
     }
 
@@ -47,20 +47,24 @@ class SimpleXlsx
         // Shared strings
         $strings = [];
         $stringIndex = [];
+        $totalStrings = 0;
         foreach ($this->sheets as $sheet) {
             foreach ($sheet['rows'] as $row) {
                 foreach ($row as $cell) {
-                    if (is_string($cell) && !isset($stringIndex[$cell])) {
-                        $stringIndex[$cell] = count($strings);
-                        $strings[] = $cell;
+                    if (is_string($cell)) {
+                        $totalStrings++;
+                        if (!isset($stringIndex[$cell])) {
+                            $stringIndex[$cell] = count($strings);
+                            $strings[] = $cell;
+                        }
                     }
                 }
             }
         }
         $ss = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
-            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . count($strings) . '" uniqueCount="' . count($strings) . '">';
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . $totalStrings . '" uniqueCount="' . count($strings) . '">';
         foreach ($strings as $s) {
-            $ss .= '<si><t>' . htmlspecialchars((string)$s, ENT_XML1, 'UTF-8') . '</t></si>';
+            $ss .= '<si><t>' . htmlspecialchars((string)$s, ENT_XML1 | ENT_DISALLOWED, 'UTF-8') . '</t></si>';
         }
         $ss .= '</sst>';
         $zip->addFromString('xl/sharedStrings.xml', $ss);
@@ -74,11 +78,12 @@ class SimpleXlsx
             '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' .
             '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' .
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' .
-            '<cellXfs count="3">' .
+            '<cellXfs count="4">' .
             '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' .
             '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' .
             '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
-            '</cellXfs></styleSheet>'
+            '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
+            '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
         );
 
         // Worksheets
@@ -94,7 +99,12 @@ class SimpleXlsx
                     if ($ci >= 26) $col = chr(64 + intdiv($ci, 26)) . chr(65 + ($ci % 26));
                     $ref = $col . $rowNum;
                     if (is_numeric($cell) && !is_string($cell)) {
-                        $style = $isHeader ? '1' : '2';
+                        $style = match (true) {
+                            $isHeader => '1',
+                            in_array($ci, $sheet['porcentajes'], true) => '3',
+                            is_int($cell) => '0',
+                            default => '2',
+                        };
                         $xml .= '<c r="' . $ref . '" s="' . $style . '"><v>' . $cell . '</v></c>';
                     } else {
                         $idx = $stringIndex[(string)$cell] ?? 0;
