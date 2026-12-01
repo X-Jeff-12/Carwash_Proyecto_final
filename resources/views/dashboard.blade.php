@@ -4,11 +4,6 @@
 <header class="dashboard-hero">
     <h1>Panel de control <span>Car Wash Hernández</span></h1>
     <p>Registro contable, costos y evaluación de inversiones con base en la información de octubre de 2026.</p>
-    <div class="dashboard-meta">
-        <span>Laravel · PostgreSQL</span>
-        <span>Proyecto académico integrado</span>
-        <span>Gestión financiera</span>
-    </div>
 </header>
 
 @php
@@ -19,20 +14,14 @@
         ['Volumen de referencia', number_format($c['q'], 0).' vehículos', 'gold', 'car', 'car'],
     ];
 
-    // Shortcuts diferenciados por rol
     $shortcuts = [
-        ['Libro diario', 'Asientos con partida doble', 'book', route('diario')],
-        ['Costos por servicio', 'MD, MOD, CIF y punto de partida para inversión', 'cost', route('costos')],
-        ['Estados financieros', 'ER, BG y estado de resultados', 'bars', route('estados')],
-        ['Comparar inversiones', 'VPN, TIR, CAUE, B/C y viabilidad', 'bars', route('comparar')],
+        ['Ventas', 'Consulta las ventas y su estado contable', 'car', route('catalogo', ['modulo' => 'ventas'])],
+        ['Libro diario', 'Consulta los asientos y movimientos', 'book', route('diario')],
+        ['Costos por servicio', 'Desglose de costos y márgenes', 'cost', route('costos')],
+        ['Estados financieros', 'Estado de resultados y balance general', 'bars', route('estados')],
+        ['Comparar inversiones', 'Indicadores de las alternativas registradas', 'trend', route('comparar')],
+        ['Reportes y evidencias', 'Informe, fuentes y conciliación', 'evidence', route('reportes')],
     ];
-    if(auth()->user()->isAdmin()){
-        $shortcuts[] = ['Evidencias', 'Adjuntar comprobantes y entrevistas', 'evidence', route('fuentes')];
-        $shortcuts[] = ['Gestión de usuarios', 'Administrar cuentas y roles', 'users', route('usuarios.index')];
-    } else {
-        $shortcuts[] = ['Diagnóstico', 'Conciliar ingresos y fuentes pendientes', 'search', route('diagnostico')];
-        $shortcuts[] = ['Informe / imprimir', 'Generar reportes en PDF', 'file', route('reportes')];
-    }
 @endphp
 
 <dl class="dashboard-metrics" aria-label="Indicadores contables">

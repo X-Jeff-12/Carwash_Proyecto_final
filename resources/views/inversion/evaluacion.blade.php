@@ -19,5 +19,5 @@
 @if(isset($e['fuentes']) && count($e['fuentes']))<ul>@foreach($e['fuentes'] as $f)<li><strong>{{ $f->campo }}</strong>: fuente #{{ $f->fuente_id }} · {{ $f->descripcion }} ({{ $f->tipo }})</li>@endforeach</ul>@else<p class="muted">Sin fuentes relacionadas a los campos clave.</p>@endif
 <p class="muted">Véase también <a href="{{ route('fuentes') }}">Evidencias</a> y <a href="{{ route('diagnostico') }}">Diagnóstico</a>. Una entrevista sola no satisface el mínimo de dos fuentes.</p>
 </div>
-@empty<div class="card">No hay alternativas evaluables. <a href="{{ route('catalogo',['modulo'=>'alternativas']) }}">Crear alternativa</a>.</div>@endforelse
+@empty<div class="card">Aún no hay alternativas evaluables. <a href="{{ route('catalogo', ['modulo' => 'alternativas']) }}">Consultar el registro de alternativas</a>.</div>@endforelse
 @endsection

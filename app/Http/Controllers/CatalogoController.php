@@ -31,15 +31,30 @@ class CatalogoController extends Controller {
           'cuentas'=>Cuenta::orderBy('codigo')->get(),'fuentes'=>Fuente::orderBy('id')->get()];
  }
  public function index(string $modulo,Request $request){
-  $cfg=$this->modulo($modulo);$modelo=$this->modelo($modulo);
-  $filas=$modelo::query()->orderByDesc('id')->paginate(15)->withQueryString();
-  $ed=$request->filled('editar')?$modelo::query()->findOrFail($request->integer('editar')):null;
-  $entidades=$this->entidades();$trazas=[];
+  $cfg = $this->modulo($modulo);
+  $modelo = $this->modelo($modulo);
+  $consulta = $modelo::query();
+  if ($modulo === 'ventas') {
+   $consulta->with('servicio');
+  }
+  $filas = $consulta->orderByDesc('id')->paginate(15);
+  $puedeEditar = $request->user()->isEditor();
+  $ed = $puedeEditar && $request->filled('editar') ? $modelo::query()->findOrFail($request->integer('editar')) : null;
+  if ($modulo === 'ventas' && $ed?->contabilizado) {
+   return redirect()->route('catalogo', ['modulo' => $modulo])
+    ->withErrors(['registro' => 'Esta venta ya está contabilizada.']);
+  }
+  $mostrarFormulario = $puedeEditar && ($ed || $request->boolean('nuevo'));
+  $ventasPendientes = $modulo === 'ventas' && $puedeEditar && !$mostrarFormulario
+   ? Venta::where('contabilizado', 0)->count()
+   : 0;
+  $entidades = $mostrarFormulario ? $this->entidades() : [];
+  $trazas = [];
   if($ed && isset(config('sic.campos_traza')[$modulo])){
    $tipo=$modulo==='alternativas'?'alt':'serv';
    foreach(Traza::where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
   }
-  return view('catalogo.index',compact('modulo','cfg','filas','ed','entidades','trazas'));
+  return view('catalogo.index',compact('modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
   $rules=[];$required=['nombre','fecha','tipo','trabajador','tercero','concepto','servicio_id','vida_util'];
@@ -76,7 +91,12 @@ class CatalogoController extends Controller {
   $cfg=$this->modulo($modulo);$v=$this->recoger($r,$modulo,$cfg);
   DB::transaction(function()use($r,$modulo,$v){
    $id=$r->filled('id')?$r->integer('id'):null;$modelo=$this->modelo($modulo);
-   if($id){$actual=$modelo::query()->findOrFail($id);
+   if($id){
+      $consulta = $modelo::query();
+      if ($modulo === 'ventas') {
+       $consulta->lockForUpdate();
+      }
+      $actual = $consulta->findOrFail($id);
       if($modulo==='ventas' && $actual->contabilizado)abort(422,'No se puede editar una venta contabilizada');
       $actual->update($v);
    }else{
@@ -103,26 +123,39 @@ class CatalogoController extends Controller {
   return redirect()->route('catalogo',['modulo'=>$modulo])->with('ok','Registro guardado.');
  }
  public function borrar(string $modulo,int $id){
-  $this->modulo($modulo);$modelo=$this->modelo($modulo);$row=$modelo::query()->findOrFail($id);
-  $dep=match($modulo){
-    'servicios'=>Alternativa::where('servicio_id',$id)->exists()||Venta::where('servicio_id',$id)->exists(),
-    'activos'=>Mantenimiento::where('activo_id',$id)->exists(),
-    'ventas'=>(bool)$row->contabilizado,
-    'pagos_personal'=>(bool)$row->asiento_id,
-    'mantenimientos'=>(bool)$row->asiento_id,
-    default=>false
-  };
-  if($dep)return back()->withErrors(['registro'=>'No se puede borrar: tiene registros asociados o contabilizados.']);
-  DB::transaction(function()use($modulo,$id,$modelo){
-    $modelo::destroy($id);
-    if($modulo==='alternativas'){
-      Traza::where('entidad','alt')->where('ref_id',$id)->delete();
-      VerificacionManual::where('alt_id',$id)->delete();
-    }elseif($modulo==='servicios')Traza::where('entidad','serv')->where('ref_id',$id)->delete();
-    if($modulo==='activos'){C::regenerarAjusteDepreciacion();C::recalcularCostos();}
-    if($modulo==='servicios')C::recalcularCostos();
-    C::log(ucfirst($modulo).' eliminado',"#{$id}");
+  $this->modulo($modulo);
+  $modelo = $this->modelo($modulo);
+  $eliminado = DB::transaction(function () use ($modulo, $id, $modelo) {
+   $consulta = $modelo::query();
+   if ($modulo === 'ventas') {
+    $consulta->lockForUpdate();
+   }
+   $row = $consulta->findOrFail($id);
+   $dep = match ($modulo) {
+    'servicios' => Alternativa::where('servicio_id', $id)->exists() || Venta::where('servicio_id', $id)->exists(),
+    'activos' => Mantenimiento::where('activo_id', $id)->exists(),
+    'ventas' => (bool) $row->contabilizado,
+    'pagos_personal', 'mantenimientos' => (bool) $row->asiento_id,
+    default => false,
+   };
+   if ($dep) {
+    return false;
+   }
+
+   $row->delete();
+   if($modulo==='alternativas'){
+    Traza::where('entidad','alt')->where('ref_id',$id)->delete();
+    VerificacionManual::where('alt_id',$id)->delete();
+   }elseif($modulo==='servicios')Traza::where('entidad','serv')->where('ref_id',$id)->delete();
+   if($modulo==='activos'){C::regenerarAjusteDepreciacion();C::recalcularCostos();}
+   if($modulo==='servicios')C::recalcularCostos();
+   C::log(ucfirst($modulo).' eliminado',"#{$id}");
+
+   return true;
   });
-  return back()->with('ok','Registro eliminado.');
+
+  return $eliminado
+   ? back()->with('ok', 'Registro eliminado.')
+   : back()->withErrors(['registro' => 'No se puede borrar: tiene registros asociados o contabilizados.']);
  }
 }

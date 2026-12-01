@@ -63,6 +63,7 @@ Route::middleware('auth')->group(function(){
   Route::delete('/contabilidad/diario/{id}',[ContabilidadController::class,'borrar'])->whereNumber('id')->name('diario.borrar');
   Route::post('/costos/volumen',[ContabilidadController::class,'volumen'])->name('costos.volumen');
   Route::post('/inversion/verificacion',[InversionController::class,'guardarVerificacion'])->name('verificacion.guardar');
+  Route::get('/ventas/revisar',[OperacionController::class,'revisarVentas'])->name('ventas.revisar');
   Route::post('/ventas/contabilizar',[OperacionController::class,'contabilizarVentas'])->name('ventas.contabilizar');
  });
 

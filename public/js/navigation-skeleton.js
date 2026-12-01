@@ -81,7 +81,10 @@
             </div>`;
     }
 
-    function catalog(link) {
+    function catalog(link, url) {
+        if (!url.searchParams.has('editar') && url.searchParams.get('nuevo') !== '1') {
+            return panel(heading() + actions()) + heading() + table(7);
+        }
         const types = link.dataset.loadingFields.split(',');
         const sources = Number(link.dataset.loadingSources);
         const sourcesPanel = sources ? panel(heading() + fields(Array(sources).fill('multiple'))) : '';
@@ -89,6 +92,7 @@
     }
 
     const layouts = {
+        'ventas.revisar': () => actions(2) + panel(heading() + table(6)) + panel(heading() + table(3, 3)),
         diagnostico: () => metrics(4) + panel(heading() + table(2)) + textPanel(),
         diario: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'wide']) + table(4, 8, true) + actions()),
         mayor: () => detailPanels(7),
@@ -110,11 +114,11 @@
         historial: () => table(3, 9) + actions(2),
     };
 
-    function render(link) {
+    function render(link, url) {
         const page = link.dataset.loadingPage;
         if (page === 'dashboard') return dashboard();
 
-        const content = page === 'catalogo' ? catalog(link) : layouts[page]?.() ?? table(4);
+        const content = page === 'catalogo' ? catalog(link, url) : layouts[page]?.() ?? table(4);
         return `
             <div class="skeleton-module-heading">
                 ${shape('skeleton-title')}
@@ -143,11 +147,11 @@
         status.textContent = '';
     }
 
-    function showLoading(link) {
+    function showLoading(link, url) {
         pendingLink?.classList.remove('is-loading');
         pendingLink = link;
         pendingLink.classList.add('is-loading');
-        body.innerHTML = render(link);
+        body.innerHTML = render(link, url);
         menu.checked = false;
         skeleton.scrollTop = 0;
         skeleton.hidden = false;
@@ -156,14 +160,14 @@
         status.textContent = `Cargando ${link.textContent.trim()}…`;
     }
 
-    function startLoading(link) {
+    function startLoading(link, url) {
         if (!link) return;
         clearTimeout(showTimer);
         clearTimeout(resetTimer);
         if (skeleton.hidden) {
-            showTimer = setTimeout(() => showLoading(link), 120);
+            showTimer = setTimeout(() => showLoading(link, url), 120);
         } else {
-            showLoading(link);
+            showLoading(link, url);
         }
         // Restores the current page if the browser stops a request without replacing it.
         resetTimer = setTimeout(clearLoading, 45000);
@@ -180,7 +184,7 @@
         const current = new URL(window.location.href);
         if (url.origin !== current.origin) return;
         if (link.getAttribute('href').includes('#') && url.pathname === current.pathname && url.search === current.search) return;
-        startLoading(destinations.get(destinationKey(url)));
+        startLoading(link.dataset.loadingPage ? link : destinations.get(destinationKey(url)), url);
     });
 
     window.addEventListener('submit', event => {
@@ -194,7 +198,7 @@
         const action = submitter?.getAttribute('formaction') ?? form.action;
         const url = new URL(action, document.baseURI);
         if (url.origin !== window.location.origin) return;
-        startLoading(destinations.get(destinationKey(url)));
+        startLoading(destinations.get(destinationKey(url)), url);
     });
 
     window.addEventListener('pageshow', clearLoading);
@@ -202,6 +206,12 @@
     window.addEventListener('resize', positionSkeleton);
     window.addEventListener('scroll', positionSkeleton, { passive: true });
     window.addEventListener('keydown', event => {
-        if (event.key === 'Escape') clearLoading();
+        if (event.key === 'Escape') {
+            clearLoading();
+            if (menu.checked) {
+                menu.checked = false;
+                menu.focus();
+            }
+        }
     });
 })();
