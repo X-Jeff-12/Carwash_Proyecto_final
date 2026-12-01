@@ -53,7 +53,20 @@
   <main id="app-content">
    @if(session('ok')) <div style="background:#0cae8e22;border:1px solid #0cae8e;color:#3af0c6;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem">{{ session('ok') }}</div> @endif
    @if($errors->any()) <div style="background:#d66b7c22;border:1px solid #d66b7c;color:#ffabb7;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem"><b>Revisa los datos:</b><ul style="margin:.4rem 0 0;padding-left:1.2rem">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
-   @yield('content')
+   @php($pagina = ($modulo ?? null)==='ventas' ? 'venta.importe' : ($paginaEscenario ?? request()->route()->getName()))
+   @if(in_array($pagina,\App\Services\Escenario::PAGINAS,true) || in_array($pagina,['valor.tiempo','venta.importe'],true))
+    @if(!in_array($pagina,['valor.tiempo','venta.importe'],true))
+     @include('calculos.formulario')
+    @endif
+    <div class="acciones-calculo"><button class="btn" type="button" data-abrir-proceso>Ver proceso matemático</button>
+    <a href="{{ $pagina==='venta.importe' ? route('catalogo','ventas') : route($pagina) }}">Restablecer datos</a></div>
+    <p role="status" data-aviso-calculo></p>
+    <div data-resultados @class(['resultado-simulado'=>$esSimulacion ?? false])>@yield('content')</div>
+    @include('calculos.proceso')
+    <script defer src="{{ asset('js/escenario.js') }}?v={{ filemtime(public_path('js/escenario.js')) }}"></script>
+   @else
+    @yield('content')
+   @endif
    <footer class="footer">Car Wash Hernández · Sistema de Gestión Contable y Evaluación de Inversiones</footer>
   </main>
   <div id="navigation-skeleton" class="navigation-skeleton" aria-hidden="true" hidden>

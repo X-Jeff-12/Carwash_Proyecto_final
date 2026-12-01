@@ -118,7 +118,7 @@
 <p>Desde el catalogo de ventas, el boton <b>Contabilizar ventas pendientes</b> procesa todas las ventas que aun no tienen asiento contable y genera un asiento unico (debito a caja 1101, credito a ingresos 4101/4102).</p>
 </div>
 
-<div class="card" style="background:#f0f8ff;border-left:4px solid #2b4e70">
+<div class="card">
 <h2>Referencia rapida de teclas y accesos</h2>
 <div class="scroll"><table>
 <thead><tr><th>Accion</th><th>Ruta</th></tr></thead>

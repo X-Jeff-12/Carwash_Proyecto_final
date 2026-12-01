@@ -39,7 +39,12 @@ class CatalogoController extends Controller {
    $tipo=$modulo==='alternativas'?'alt':'serv';
    foreach(Traza::where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
   }
-  return view('catalogo.index',compact('modulo','cfg','filas','ed','entidades','trazas'));
+  $importe=null;
+  if ($modulo==='ventas' && $request->has('calcular_venta')) {
+    $datos=$request->validate(['unidades'=>'required|integer|min:1|max:100000','precio'=>'required|numeric|min:0|max:1000000']);
+    $importe=Venta::importe($datos['unidades'],$datos['precio']);
+  }
+  return view('catalogo.index',compact('importe','modulo','cfg','filas','ed','entidades','trazas'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
   $rules=[];$required=['nombre','fecha','tipo','trabajador','tercero','concepto','servicio_id','vida_util'];

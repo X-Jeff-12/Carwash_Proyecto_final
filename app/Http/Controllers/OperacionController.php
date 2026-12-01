@@ -15,7 +15,7 @@ class OperacionController extends Controller {
   foreach($pendientes as $v){
     $serv=Servicio::find($v->servicio_id);
     if(!$serv)return back()->withErrors(['ventas'=>"La venta #{$v->id} no tiene servicio vigente."]);
-    $monto=round((float)$v->cantidad*(float)$v->precio_unit,2);
+    $monto=Venta::importe((float)$v->cantidad,(float)$v->precio_unit);
     if($monto<=0)return back()->withErrors(['ventas'=>"La venta #{$v->id} tiene monto no positivo."]);
     $cta=$serv->es_adicional?'4102':'4101';$totales[$cta]+=$monto;$total+=$monto;
   }

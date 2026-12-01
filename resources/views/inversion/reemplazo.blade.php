@@ -17,6 +17,7 @@
  <div class="stat"><span>CAUE defensor</span><b>${{ number_format($r['defensor']['caue'],2) }}</b></div>
 </div>
 
+@if(empty($r['retadores']))<p class="noticia">Falta registrar una alternativa compatible. Revisa la categoría del equipo y de los candidatos en los catálogos.</p>@endif
 <h3>Retadores (alternativas de inversión)</h3>
 <div class="scroll"><table>
 <thead><tr><th>Alternativa</th><th class="num">Inversión ($)</th><th class="num">Vida útil</th><th class="num">Salvamento ($)</th><th class="num">CAO ($)</th><th class="num">CAUE ($)</th><th>¿Conviene?</th></tr></thead>
@@ -36,7 +37,9 @@
 
 <div class="noticia" style="margin-top:1rem">
  <b>Decisión:</b>
- @if($r['conviene_reemplazar'])
+ @if(empty($r['retadores']))
+  Decisión pendiente de una alternativa compatible.
+ @elseif($r['conviene_reemplazar'])
   Conviene reemplazar. La mejor opción es <b>{{ $r['decision'] }}</b> con CAUE menor al defensor.
  @else
   Conservar el equipo actual (<b>{{ $r['defensor']['nombre'] }}</b>). Su CAUE es menor o igual que todas las alternativas.

@@ -1,6 +1,13 @@
 @extends('layouts.app')
 @section('content')
 <h1>{{ $cfg['titulo'] }}</h1><p class="lead">{{ $cfg['descripcion'] }}</p>
+@if($modulo==='ventas')
+<form class="card f" method="get" action="{{ route('catalogo','ventas') }}"><input type="hidden" name="calcular_venta" value="1">
+<label>Cantidad de servicios<input type="number" name="unidades" min="1" max="100000" value="{{ request('unidades',1) }}" required></label>
+<label>Precio unitario ($)<input type="number" name="precio" min="0" max="1000000" step="0.01" value="{{ request('precio',0) }}" required></label>
+<button class="btn">Calcular importe</button></form>
+@if($importe!==null)<p>Importe de la venta: <strong>${{ number_format($importe,2) }}</strong></p>@endif
+@endif
 @if(auth()->user()->isEditor())
 @if($modulo==='ventas' && $filas->contains('contabilizado',0))
 <div class="noticia"><strong>Precaución:</strong> si las ventas reconstruidas del período ya figuran como asiento estimado, contabilizar aquí nuevamente duplicaría ingresos. Haz primero la conciliación.</div>

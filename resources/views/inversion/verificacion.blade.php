@@ -13,7 +13,7 @@
 <summary style="cursor:pointer;font-weight:bold;color:var(--accent,#2b4e70);padding:.5rem 0">
 &#9658; Memoria de c&aacute;lculo (f&oacute;rmulas y desarrollo)
 </summary>
-<div style="background:var(--bg-alt,#f8f9fa);border-radius:8px;padding:1rem;margin-top:.5rem">
+<div style="background:var(--wash-bg);border-radius:8px;padding:1rem;margin-top:.5rem">
 
 {{-- Parámetros --}}
 <h3 style="margin-top:0">Par&aacute;metros de la alternativa</h3>
@@ -117,21 +117,21 @@
 </details>
 
 {{-- ═══ FORMULARIO DE VERIFICACIÓN MANUAL ═══ --}}
-@if(auth()->user()->isEditor())
+@if(auth()->user()->isEditor() && empty($esSimulacion))
 <form method="POST" action="{{ route('verificacion.guardar') }}">@csrf
 <input type="hidden" name="alt_id" value="{{ $e['alt']['id'] }}">
 <div class="f">@foreach(['vpn'=>'VPN','tir'=>'TIR decimal (ej. 0.12)','caue'=>'CAUE','bc'=>'Beneficio / Costo'] as $k=>$label)
 <label>{{ $label }} (manual)<input name="{{ $k }}" type="number" step="0.000001" value="{{ $registro[$k]->valor??'' }}"></label>
+<label>Explicación de {{ $label }}<textarea name="notas[{{ $k }}]">{{ $registro[$k]->nota??'' }}</textarea></label>
 @endforeach
-<label class="full">Procedimiento o referencia del c&aacute;lculo manual<textarea name="nota">{{ ($registro->first())->nota??'' }}</textarea></label></div><button class="btn">Guardar verificaci&oacute;n</button></form>
+</div><button class="btn">Guardar verificaci&oacute;n</button></form>
 @endif
 
 {{-- ═══ TABLA COMPARATIVA ═══ --}}
-<div class="scroll" style="margin-top:1rem"><table><thead><tr><th>Indicador</th><th class="num">Aplicaci&oacute;n (despu&eacute;s impuesto)</th><th class="num">Manual</th><th>Resultado</th></tr></thead><tbody>
-@foreach(['vpn'=>'VPN','tir'=>'TIR (decimal)','caue'=>'CAUE','bc'=>'B/C'] as $k=>$label)
-@php($app=$e['di'][$k])@php($man=$registro[$k]->valor??null)@php($tol=$k==='tir'?0.0001:0.01)
-<tr><td>{{ $label }}</td><td class="num">{{ $app===null?'N/D':number_format($app,6) }}</td><td class="num">{{ $man===null?'Pendiente':number_format($man,6) }}</td><td>@if($man===null||$app===null)<span class="tag warn">Sin validar</span>@elseif(abs($man-$app)<=$tol)<span class="tag ok">Coincide</span>@else<span class="tag bad">Diferencia</span>@endif</td></tr>
-@endforeach</tbody></table></div>
+<div class="scroll"><table><thead><tr>@foreach(\App\Models\VerificacionManual::COLUMNAS as $titulo)<th>{{ $titulo }}</th>@endforeach</tr></thead><tbody>
+@foreach(\App\Models\VerificacionManual::filas($e,$registro) as $fila)<tr>@foreach($fila as $v)<td>{{ is_float($v)?number_format($v,4):($v??'—') }}</td>@endforeach</tr>@endforeach
+</tbody></table></div>
+<a href="{{ route('reportes.excel') }}">Exportar verificaciones guardadas a Excel</a>
 </div>
 @empty<div class="card">Sin evaluaciones.</div>@endforelse
 @endsection

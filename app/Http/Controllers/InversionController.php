@@ -39,11 +39,15 @@ class InversionController extends Controller {
  }
  public function guardarVerificacion(Request $r){
   $v=$r->validate(['alt_id'=>'required|exists:alternativas,id','vpn'=>'nullable|numeric','tir'=>'nullable|numeric',
-    'caue'=>'nullable|numeric','bc'=>'nullable|numeric','nota'=>'nullable|string|max:1500']);
+    'caue'=>'nullable|numeric','bc'=>'nullable|numeric','nota'=>'nullable|string|max:1500','notas'=>'nullable|array','notas.*'=>'nullable|string|max:1500']);
   DB::transaction(function()use($v){
+   Alternativa::whereKey($v['alt_id'])->lockForUpdate()->firstOrFail();
+   $eval=collect(self::calculos()['evals'])->first(fn($e)=>$e['alt']['id']==$v['alt_id']);
+   abort_unless($eval,422,'Alternativa sin evaluación');
+   $parametros=VerificacionManual::parametros($eval);
    VerificacionManual::where('alt_id',$v['alt_id'])->delete();
    foreach(['vpn','tir','caue','bc'] as $indicador){if(isset($v[$indicador]))VerificacionManual::create([
-     'alt_id'=>$v['alt_id'],'indicador'=>$indicador,'valor'=>$v[$indicador],'nota'=>$v['nota']??'']);}
+     'alt_id'=>$v['alt_id'],'indicador'=>$indicador,'valor'=>$v[$indicador],'parametros'=>$parametros,'nota'=>$v['notas'][$indicador]??$v['nota']??'']);}
    C::log('Control manual registrado',"Alternativa #{$v['alt_id']}");
   });
   return back()->with('ok','Cálculos manuales guardados para comparación.');
@@ -54,7 +58,34 @@ class InversionController extends Controller {
   $resultados=['interes_simple'=>$p*$i*$n,'monto_simple'=>$p*(1+$i*$n),'monto_compuesto'=>$p*pow(1+$i,$n),
      'interes_compuesto'=>$p*(pow(1+$i,$n)-1), 'tasa_efectiva'=>pow(1+$i/$m,$m)-1,'tasa_nominal'=>$m*(pow(1+$i,1/$m)-1)];
   $factores=[];for($k=1;$k<=$n;$k++)$factores[]=['n'=>$k,'pf'=>F::pf($i,$k),'fp'=>F::fp($i,$k),'pa'=>F::pa($i,$k),'ap'=>F::ap($i,$k),'fa'=>F::fa($i,$k),'af'=>F::af($i,$k)];
-  return view('inversion.valor-tiempo',compact('p','tasa','n','m','resultados','factores'));
+  $prestamo=$r->validate(['sistema'=>'nullable|in:cuota,capital','impuesto'=>'nullable|numeric|min:0|max:100','flujo_proyecto'=>'nullable|numeric|min:-1000000000|max:1000000000']);
+  $sistema=$prestamo['sistema']??'cuota';
+  $impuesto=(float)($prestamo['impuesto']??(C::cfg()['isr']??0));
+  $flujoProyecto=(float)($prestamo['flujo_proyecto']??0);
+  $amortizacion=[]; $saldo=$p; $cuota=$p*F::ap($i,$n);
+  for($j=1;$j<=$n;$j++){
+     $interes=$saldo*$i;
+     $abono=$sistema==='capital'?$p/$n:$cuota-$interes;
+     $pago=$interes+$abono;
+     $escudo=$interes*$impuesto/100;
+     $cierre=$j===$n?0:$saldo-$abono;
+     $amortizacion[]=[$j,$saldo,$interes,$abono,$pago,$cierre,$escudo,$flujoProyecto-$pago+$escudo];
+     $saldo=$cierre;
+  }
+  $fuentesCapital=[];
+  foreach(['prestamo'=>'Préstamo','bonos'=>'Bonos','propio'=>'Capital propio'] as $clave=>$nombre){
+    $datos=$r->validate(["monto_$clave"=>'nullable|numeric|min:0|max:1000000000',"tasa_$clave"=>'nullable|numeric|min:0|max:100']);
+    $fuentesCapital[$clave]=['nombre'=>$nombre,'monto'=>(float)($datos["monto_$clave"]??0),'tasa'=>(float)($datos["tasa_$clave"]??0)];
+  }
+  $capitalTotal=array_sum(array_column($fuentesCapital,'monto'));
+  $costoCapital=0;
+  foreach($fuentesCapital as &$fuente){
+    $fuente['peso']=$capitalTotal>0?$fuente['monto']/$capitalTotal:0;
+    $fuente['aporte']=$fuente['peso']*$fuente['tasa'];
+    $costoCapital+=$fuente['aporte'];
+  }
+  unset($fuente);
+  return view('inversion.valor-tiempo',compact('fuentesCapital','capitalTotal','costoCapital','sistema','impuesto','flujoProyecto','amortizacion','p','tasa','n','m','resultados','factores'));
  }
  public function sensibilidad(){
   $data=self::calculos();
@@ -76,7 +107,7 @@ class InversionController extends Controller {
   $alternativas=Alternativa::orderBy('id')->get();
   $retadores=[];
   foreach($alternativas as $a){
-   $retadores[]=['nombre'=>$a->nombre,'costo_inicial'=>(float)$a->costo_inicial,'valor_salvamento'=>(float)$a->valor_salvamento,
+   $retadores[]=['categoria'=>mb_strtolower(trim((string)$a->categoria_equipo)),'nombre'=>$a->nombre,'costo_inicial'=>(float)$a->costo_inicial,'valor_salvamento'=>(float)$a->valor_salvamento,
     'vida_util'=>(int)$a->vida_util,'cao'=>(float)$a->energia_anual+(float)$a->mantenimiento_anual];
   }
   $resultados=[];
@@ -86,7 +117,7 @@ class InversionController extends Controller {
    $cao=(float)($act->cao_anual ?? 0);
    $defensor=['nombre'=>$act->nombre,'valor_mercado'=>$vm,'valor_salvamento'=>(float)$act->valor_salvamento,
     'vida_restante'=>$vr,'cao'=>$cao];
-   try{$resultados[]=F::analizarReemplazo($defensor,$retadores,$i);}catch(\Throwable $e){$resultados[]=['error'=>$e->getMessage(),'defensor'=>$defensor];}
+   try{$resultados[]=F::analizarReemplazo($defensor,array_filter($retadores,fn($r)=>$r['categoria']!=='' && $r['categoria']===mb_strtolower(trim((string)$act->categoria_equipo))),$i);}catch(\Throwable $e){$resultados[]=['error'=>$e->getMessage(),'defensor'=>$defensor];}
   }
   return view('inversion.reemplazo',compact('activos','alternativas','resultados','cfg'));
  }

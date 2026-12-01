@@ -14,12 +14,13 @@ class FinanzasService
     public static function fp(float $i, int $n): float { return pow(1+$i,$n); }
     public static function fa(float $i, int $n): float { return abs($i)<1e-12 ? $n : (pow(1+$i,$n)-1)/$i; }
     public static function vpn(float $i, array $flujos): float { $s=0; foreach($flujos as $t=>$f){$s+=(float)$f/pow(1+$i,$t);}return $s; }
-    public static function tir(array $flujos): ?float {
+    public static function tir(array $flujos, ?array &$pasos = null): ?float {
         if(!count($flujos)||min($flujos)>=0||max($flujos)<=0)return null;
         $lo=-0.9;$hi=10.0; $fl=self::vpn($lo,$flujos);$fh=self::vpn($hi,$flujos);
         if($fl*$fh>0)return null;
         for($k=0;$k<300;$k++){
             $m=($lo+$hi)/2; $fm=self::vpn($m,$flujos);
+            if ($pasos !== null) $pasos[] = [$lo,$hi,$m,$fm];
             if(abs($fm)<1e-9)return $m;
             if($fl*$fm<0){$hi=$m;}else{$lo=$m;$fl=$fm;}
         }
@@ -57,7 +58,7 @@ class FinanzasService
      * Devuelve null si la TIR base o la modificada no existen, o si la TIR base es 0 (cociente indefinido). */
     public static function coefSensibilidad(?float $tirBase, ?float $tirMod, float $delta): ?float {
         if ($tirBase === null || $tirMod === null || abs($tirBase) < 1e-12 || abs($delta) < 1e-12) return null;
-        return (($tirMod - $tirBase) / abs($tirBase)) / $delta * 100;
+        return (($tirMod - $tirBase) / $tirBase) / $delta * 100;
     }
 
     /* ───── Análisis de sensibilidad ─────
@@ -209,7 +210,7 @@ class FinanzasService
         };
         $v0=$obtener(0);$pend=$obtener(1)-$v0;
         $kFin = (float)($cfg['tasa_financiamiento'] ?? $cfg['tmar'] ?? 12) / 100;
-        return ['alt'=>$alt,'serv'=>$serv,'i'=>$i,'t'=>$t,'n'=>$n,'ahorro'=>$ahorro,
+        return ['tasa_financiamiento'=>$kFin,'alt'=>$alt,'serv'=>$serv,'i'=>$i,'t'=>$t,'n'=>$n,'ahorro'=>$ahorro,
             'equilibrio_lavados'=>$pend<=0?null:max(0,-$v0/$pend),
             'ingreso'=>$ing,'costo'=>$costo,'cv_unit'=>$cv,'lavados_anio'=>$lav,
             'deps'=>$deps,'metodo'=>$metodo,'flujo_ai'=>$ai,'flujo_di'=>$di,'filas_di'=>$filas,
@@ -250,18 +251,19 @@ class FinanzasService
             for ($j = 0; $j <= $mcm; $j++) $fIncr[$j] = $fB[$j] - $fA[$j];
             $tirIncr = self::tir($fIncr);
             $vpnIncr = self::vpn($i, $fIncr);
-            $elegir = ($tirIncr !== null && $tirIncr > $i) ? $retador : $actual;
+            $elegir = ($tirIncr === null ? $vpnIncr > 0 : $tirIncr > $i) ? $retador : $actual;
             $pares[] = [
                 'a' => $actual['alt']['nombre'] ?? '', 'inv_a' => (float)$actual['alt']['costo_inicial'],
                 'b' => $retador['alt']['nombre'] ?? '', 'inv_b' => (float)$retador['alt']['costo_inicial'],
                 'horizonte' => $mcm,
+                'flujos_incrementales' => $fIncr,
                 'tir_incremental' => $tirIncr,
                 'vpn_incremental' => $vpnIncr,
                 'tmar' => $tmar,
                 'decision' => $elegir['alt']['nombre'] ?? '',
-                'justificacion' => ($tirIncr !== null && $tirIncr > $i)
+                'justificacion' => $tirIncr===null ? 'TIR indefinida. VAN incremental a la TMAR: '.number_format($vpnIncr,2).($vpnIncr>0?' justifica la inversión adicional.':' no justifica la inversión adicional.') : (($tirIncr !== null && $tirIncr > $i)
                     ? "TIR incremental (" . number_format($tirIncr * 100, 2) . "%) > TMAR ({$tmar}%): se elige la mayor inversión"
-                    : "TIR incremental " . ($tirIncr !== null ? "(" . number_format($tirIncr * 100, 2) . "%)" : "(indefinida)") . " ≤ TMAR ({$tmar}%): se conserva la menor inversión"
+                    : "TIR incremental " . ($tirIncr !== null ? "(" . number_format($tirIncr * 100, 2) . "%)" : "(indefinida)") . " ≤ TMAR ({$tmar}%): se conserva la menor inversión")
             ];
             $actual = $elegir; // El ganador de esta ronda se enfrenta al siguiente
         }

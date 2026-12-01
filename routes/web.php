@@ -22,6 +22,7 @@ Route::get('/reset-password/{token}',[PasswordResetController::class,'showResetF
 Route::post('/reset-password',[PasswordResetController::class,'resetPassword'])->name('password.update');
 
 Route::middleware('auth')->group(function(){
+ Route::post('/calculos/{pagina}',[\App\Http\Controllers\EscenarioController::class,'calcular'])->name('escenario');
  Route::post('/logout',[AuthController::class,'salir'])->name('logout');
 
  // ── Vistas de solo lectura: todos los roles ──

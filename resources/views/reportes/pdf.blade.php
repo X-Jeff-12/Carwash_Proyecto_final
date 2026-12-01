@@ -105,7 +105,7 @@ $maxCosto = $maxCosto > 0 ? $maxCosto : 1;
 <h3>Composición de costos por servicio</h3>
 <div class="chart">
 @foreach($costos['filas'] as $fila)
-@php($total = $fila['md'] + $fila['mod'] + $fila['cif'])
+@php $total = $fila['md'] + $fila['mod'] + $fila['cif']; @endphp
 <div class="chart-bar">
 <span class="chart-label">{{ $fila['nombre'] }}</span>
 <span class="chart-track">
@@ -122,7 +122,7 @@ $maxCosto = $maxCosto > 0 ? $maxCosto : 1;
 <h3>Margen por servicio (%)</h3>
 <div class="chart">
 @foreach($costos['filas'] as $fila)
-@php($margen = $fila['precio'] > 0 ? (1 - ($fila['md']+$fila['mod']+$fila['cif'])/$fila['precio'])*100 : 0)
+@php $margen = $fila['precio'] > 0 ? (1 - ($fila['md']+$fila['mod']+$fila['cif'])/$fila['precio'])*100 : 0; @endphp
 <div class="chart-bar">
 <span class="chart-label">{{ $fila['nombre'] }}</span>
 <span class="chart-track">
@@ -167,7 +167,7 @@ $maxVpn = $maxVpn > 0 ? $maxVpn : 1;
 <h3>VPN por alternativa</h3>
 <div class="chart">
 @foreach($inversion['evals'] as $e2)
-@php($vpn = $e2['di']['vpn'])
+@php $vpn = $e2['di']['vpn']; @endphp
 <div class="chart-bar">
 <span class="chart-label">{{ $e2['alt']['nombre'] }}</span>
 <span class="chart-track">

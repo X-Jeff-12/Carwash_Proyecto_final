@@ -42,7 +42,7 @@ class ReporteController extends Controller {
 
    // Hoja 1: Estado de Resultados
    $filas=[['Cuenta','Tipo','Saldo']];
-   foreach($e['cuentas'] as $c){$filas[]=[$c['codigo'].' '.$c['nombre'],$c['tipo'],(float)$c['saldo']];}
+   foreach(C::hoja()['filas'] as $c){$filas[]=[$c['codigo'].' '.$c['nombre'],$c['tipo'],$c['ba_d']-$c['ba_h']];}
    $filas[]=['','Ingresos totales',(float)$e['totales']['ingresos']];
    $filas[]=['','Costos totales',(float)$e['totales']['costos']];
    $filas[]=['','Gastos totales',(float)$e['totales']['gastos']];
@@ -83,6 +83,13 @@ class ReporteController extends Controller {
     $xlsx->addSheet('Flujos '.$nombre,$filasF);
    }
 
+   $registros=\App\Models\VerificacionManual::all()->groupBy('alt_id');
+   $control=[['Alternativa',...\App\Models\VerificacionManual::COLUMNAS]];
+   foreach($inversion['evals'] as $evaluacion){
+     $manual=($registros[$evaluacion['alt']['id']]??collect())->keyBy('indicador');
+     foreach(\App\Models\VerificacionManual::filas($evaluacion,$manual) as $fila) $control[]=[$evaluacion['alt']['nombre'],...$fila];
+   }
+   $xlsx->addSheet('Verificación cruzada',$control);
    $content=$xlsx->generate();
    return response($content,200,[
      'Content-Type'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
