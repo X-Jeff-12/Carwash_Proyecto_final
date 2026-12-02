@@ -49,6 +49,7 @@ return [
         'Inversiones' => [
             'icono' => 'trend',
             'grupos' => [
+                'Decisiones' => ['Decisiones' => ['decisiones.index']],
                 'Alternativas' => [
                     'Registro de alternativas' => ['catalogo', 'alternativas'],
                     'Evaluación económica' => ['evaluacion'],

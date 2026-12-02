@@ -8,7 +8,7 @@ $checks = [
  'Depreciación LR suma 450'=>abs(array_sum(F::depreciacion('lr',500,50,5))-450)<1e-8,
  'Depreciación SDA suma 450'=>abs(array_sum(F::depreciacion('sda',500,50,5))-450)<1e-8,
  'Depreciación DDB suma 450'=>abs(array_sum(F::depreciacion('ddb',500,50,5))-450)<1e-8,
- 'Flujo correcto'=>F::flujoAntes(100,10,3,50,30)===[-100.,20.,20.,30.],
+ 'Flujo correcto'=>F::flujoNeto(100,10,3,50,30)===[-100.,20.,20.,30.],
 ];
 foreach($checks as $test=>$ok)echo ($ok?'OK   ':'ERROR').' '.$test.PHP_EOL;
 exit(in_array(false,$checks,true)?1:0);

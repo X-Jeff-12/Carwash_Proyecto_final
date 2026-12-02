@@ -1,7 +1,12 @@
 @extends('layouts.app')
 @section('content')
 <h1>Analisis defensor vs. retador</h1>
+<x-decision-contexto :decision="$decision" />
+
 <p class="lead">Compara el CAUE de conservar el equipo actual (defensor) contra adquirir una alternativa nueva (retador). El defensor se evalúa a su valor de mercado actual, no al valor en libros. Se elige la opción con menor CAUE.</p>
+@if($alternativas->isEmpty())
+    <p class="card">Agrega una alternativa completa para comparar el reemplazo de equipos.</p>
+@else
 <div class="noticia"><b>TMAR aplicada:</b> {{ number_format((float) ($cfg['tmar'] ?? 12), 2) }}%. Los activos sin valor de mercado registrado usan una estimación basada en caída anual del 15%.</div>
 @forelse($resultados as $idx => $r)
 <div class="card">
@@ -17,6 +22,7 @@
  <div class="stat"><span>CAUE defensor</span><b>${{ number_format($r['defensor']['caue'],2) }}</b></div>
 </div>
 
+@if(empty($r['retadores']))<p class="noticia">Falta registrar una alternativa compatible. Revisa la categoría del equipo y de los candidatos en los catálogos.</p>@endif
 <h3>Retadores (alternativas de inversión)</h3>
 <div class="scroll"><table>
 <thead><tr><th>Alternativa</th><th class="num">Inversión ($)</th><th class="num">Vida útil</th><th class="num">Salvamento ($)</th><th class="num">CAO ($)</th><th class="num">CAUE ($)</th><th>¿Conviene?</th></tr></thead>
@@ -36,7 +42,9 @@
 
 <div class="noticia" style="margin-top:1rem">
  <b>Decisión:</b>
- @if($r['conviene_reemplazar'])
+ @if(empty($r['retadores']))
+  Decisión pendiente de una alternativa compatible.
+ @elseif($r['conviene_reemplazar'])
   Conviene reemplazar. La mejor opción es <b>{{ $r['decision'] }}</b> con CAUE menor al defensor.
  @else
   Conservar el equipo actual (<b>{{ $r['defensor']['nombre'] }}</b>). Su CAUE es menor o igual que todas las alternativas.
@@ -58,4 +66,5 @@
 </ul>
 <p class="muted">Para registrar el valor de mercado y CAO de un activo, edítelo en <a href="{{ route('catalogo',['modulo'=>'activos']) }}">Activos</a>.</p>
 </div>
+@endif
 @endsection

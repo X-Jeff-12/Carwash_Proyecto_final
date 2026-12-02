@@ -9,6 +9,11 @@
             $parametros += request()->only(['desde', 'hasta']);
         }
     }
+    $decisionActiva = request()->query('decision') ?? request()->route('decision')?->id;
+    if (is_numeric($decisionActiva) && (($name === 'catalogo' && $module === 'alternativas')
+            || in_array($name, ['evaluacion', 'comparar', 'sensibilidad', 'reemplazo', 'verificacion', 'reportes'], true))) {
+        $parametros['decision'] = (int) $decisionActiva;
+    }
 @endphp
 
 <a {{ $attributes->class(['on' => $active || $current]) }}

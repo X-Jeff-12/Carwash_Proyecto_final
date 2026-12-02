@@ -1058,3 +1058,27 @@
 
   .dashboard-page .periodo-contable label { color: var(--wash-text); }
 }
+
+.simulador { margin-block: 1rem; }
+.simulador summary { cursor: pointer; font-weight: 650; }
+.simulador fieldset { min-width: 0; border: 1px solid var(--wash-border); border-radius: .65rem; margin: 1rem 0; padding: 1rem; }
+.acciones-calculo { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+#proceso-calculo { width: min(62rem, 94vw); max-height: 86vh; padding: clamp(1rem, 3vw, 2rem); background: #0d2539; color: var(--wash-text); border: 1px solid var(--wash-border); border-radius: 1rem; }
+#proceso-calculo::backdrop { background: rgb(0 10 18 / .78); }
+#proceso-calculo form { position: sticky; top: 0; text-align: right; }
+[data-aviso-calculo]:empty { display: none; }
+@media print { .simulador,.acciones-calculo,[data-aviso-calculo] { display: none; } }
+
+#proceso-calculo { font-family: "Segoe UI",system-ui,sans-serif; line-height: 1.55; font-variant-numeric: tabular-nums; }
+#proceso-calculo h3, #proceso-calculo .comparacion-equipo { margin-top: 1.5rem; border-top: 1px solid var(--wash-border); padding-top: 1rem; }
+#proceso-calculo h4 { margin: 1.1rem 0 .2rem; color: var(--wash-cyan); }
+#proceso-calculo h4 + p { margin-top: .2rem; }
+#proceso-calculo .comparacion-equipo h3 { border: 0; padding: 0; margin: 0; }
+#proceso-calculo .scroll { overflow-x:auto; max-width:100%; }
+#proceso-calculo td { text-align:right; }
+#proceso-calculo th:first-child, #proceso-calculo td:first-child { text-align:left; }
+#proceso-calculo .stat { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; padding:.55rem .8rem; }
+#proceso-calculo details { margin-block:.85rem; }
+.simulador .f label { display:grid; gap:.35rem; align-content:start; }
+#proceso-calculo { box-sizing: border-box; }
+#proceso-calculo[data-abrir-al-cargar] { max-width: 94vw; }

@@ -17,7 +17,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => Hash::make('password'),
-            'role' => 'editor',
+            'role_id' => 2,
             'remember_token' => Str::random(10),
         ];
     }

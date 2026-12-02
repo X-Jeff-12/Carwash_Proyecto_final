@@ -1,9 +1,15 @@
 <!doctype html>
 <html lang="es">
 @php
-    $dashboardView = request()->routeIs('dashboard');
+    $paginaActual = $paginaEscenario ?? request()->route()->getName();
+    $dashboardView = $paginaActual === 'dashboard';
+    $pagina = ($modulo ?? null) === 'ventas' && empty($mostrarFormulario) ? 'venta.importe' : $paginaActual;
+    $esFinanciera = in_array($pagina, \App\Services\Escenario::FINANZAS, true);
+    $tieneEscenario = in_array($pagina, \App\Services\Escenario::PAGINAS, true) && (!$esFinanciera || isset($decision));
+    $tieneProceso = $tieneEscenario || in_array($pagina, ['valor.tiempo', 'venta.importe'], true);
+    $parametrosCalculo = (isset($decision) ? ['decision' => $decision->id] : []) + (($periodo ?? null)?->parametros() ?? []);
     $navigation = config('navegacion.principal');
-    $matchesPage = fn (array $destination) => request()->routeIs($destination[0])
+    $matchesPage = fn (array $destination) => $paginaActual === $destination[0]
         && ($destination[1] ?? null) === request()->route('modulo');
     $currentSection = $currentGroup = null;
     $pageTitle = 'Sistema contable';
@@ -23,6 +29,10 @@
             $pageTitle = $label;
             break;
         }
+    }
+    if (request()->routeIs('decisiones.crear', 'decisiones.editar')) {
+        $currentSection = 'Inversiones';
+        $currentGroup = 'Decisiones';
     }
     if (request()->routeIs('ventas.revisar')) {
         $currentSection = 'Operación';
@@ -82,7 +92,21 @@
    @include('layouts.section-navigation')
    @if(session('ok')) <div role="status" style="background:#0cae8e22;border:1px solid #0cae8e;color:#3af0c6;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem">{{ session('ok') }}</div> @endif
    @if($errors->any()) <div role="alert" style="background:#d66b7c22;border:1px solid #d66b7c;color:#ffabb7;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem"><b>Revisa los datos:</b><ul style="margin:.4rem 0 0;padding-left:1.2rem">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
-   @yield('content')
+   @if($tieneProceso)
+    @if($tieneEscenario)
+     @include('calculos.formulario')
+    @endif
+    <div class="acciones-calculo">
+     <button class="btn sec" type="button" data-abrir-proceso>Ver proceso matemático</button>
+     <a href="{{ $pagina === 'venta.importe' ? route('catalogo', ['modulo' => 'ventas'] + $parametrosCalculo) : route($pagina, $parametrosCalculo) }}">Restablecer datos</a>
+    </div>
+    <p role="status" data-aviso-calculo>{{ !empty($esSimulacion) ? 'Resultado del escenario. Los registros originales se conservan.' : '' }}</p>
+    <div data-resultados @class(['resultado-simulado' => $esSimulacion ?? false])>@yield('content')</div>
+    @include('calculos.proceso')
+    <script defer src="{{ asset('js/escenario.js') }}?v={{ filemtime(public_path('js/escenario.js')) }}"></script>
+   @else
+    @yield('content')
+   @endif
    <footer class="footer">Car Wash Hernández · Sistema de Gestión Contable y Evaluación de Inversiones</footer>
   </main>
   <div id="navigation-skeleton" class="navigation-skeleton" aria-hidden="true" hidden>

@@ -9,7 +9,7 @@
 | Costos | Distribución MD/MOD/CIF desde cuentas y volumen estimado | Sustentar factores de ponderación |
 | Activos | CRUD, 3 métodos de depreciación, ajuste automático mensual | Fecha real/vida útil y clasificación contable |
 | Alternativas | CRUD, campos originales y relación con fuentes | Cotizaciones reales y comparación contra conservar el equipo |
-| Ingeniería Económica | Factores, VPN/TIR/CAUE/B-C, flujos y vida económica | Impuestos, equivalencia de alternativas y supuestos de beneficios |
+| Ingeniería Económica | Factores, VPN/TIR/CAUE/B-C, flujos y vida económica | Equivalencia de alternativas y supuestos de beneficios |
 | Verificación cruzada | Carga manual de indicadores con tolerancias | Procedimientos manuales independientes y anexos |
 | Evidencias | Fuentes y PDF/fotos privados, trazas por campo | Al menos 2 fuentes por dato clave, carta firmada |
 | Ventas | CRUD, contabilización por lote explícita | Evitar duplicar asientos reconstruidos, enlace al lote |

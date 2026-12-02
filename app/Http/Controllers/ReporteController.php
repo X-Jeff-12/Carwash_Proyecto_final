@@ -4,6 +4,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\ContabilidadService as C;
 use App\Models\Bitacora;
+use App\Models\DecisionInversion;
+use App\Models\VerificacionManual;
 
 use App\Services\SimpleXlsx;
 use App\Services\PeriodoContable;
@@ -16,18 +18,21 @@ class ReporteController extends Controller {
    $e = C::estados($periodo);
    $costos = C::costos($periodo);
    $diag = C::conciliacion($periodo);
-   $inversion = InversionController::calculos();
+   $decision = DecisionInversion::seleccionada($request);
+   $inversion = InversionController::calculos($decision);
 
-   return compact('cfg', 'e', 'costos', 'diag', 'inversion', 'periodo');
+   return compact('cfg', 'e', 'costos', 'diag', 'inversion', 'periodo', 'decision');
  }
 
  public function index(Request $request)
  {
-   return view('reportes', $this->datos($request));
+   return view('reportes', $this->datos($request) + [
+     'decisiones' => DecisionInversion::orderBy('nombre')->get(['id', 'nombre']),
+   ]);
  }
  public function historial(){ $filas=Bitacora::orderByDesc('id')->paginate(40);return view('historial',compact('filas')); }
  public function respaldo(){
-   $tables=['config','fuentes','trazas','cuentas','asientos','movimientos','servicios','activos','alternativas','verificacion_manual','ventas','pagos_personal','pendientes','mantenimientos','productos','bitacora'];
+   $tables=['config','fuentes','trazas','cuentas','asientos','movimientos','servicios','activos','decisiones_inversion','alternativas','verificacion_manual','ventas','pagos_personal','pendientes','mantenimientos','productos','bitacora'];
    $data=[];foreach($tables as $t)$data[$t]=DB::table($t)->get()->all();
    $json=json_encode(['exportado'=>now()->toIso8601String(),'empresa'=>C::cfg()['empresa']??'Car Wash Hernández','tablas'=>$data],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
    return response()->streamDownload(function()use($json){echo $json;},'carwash_backup_'.now()->format('Ymd_His').'.json',['Content-Type'=>'application/json']);
@@ -48,7 +53,7 @@ class ReporteController extends Controller {
  /** T12: Exportar reporte Excel (.xlsx) sin dependencias externas */
  public function exportarExcel(Request $request)
  {
-   ['periodo' => $periodo, 'e' => $e, 'costos' => $costos, 'diag' => $diag, 'inversion' => $inversion] = $this->datos($request);
+   ['periodo' => $periodo, 'e' => $e, 'costos' => $costos, 'diag' => $diag, 'inversion' => $inversion, 'decision' => $decision] = $this->datos($request);
    $xlsx = new SimpleXlsx();
 
    $resumen = [
@@ -68,6 +73,28 @@ class ReporteController extends Controller {
      $resumen[] = ['Diferencia del libro frente al desglose', $diag['diferencia_conteo']];
    }
    $xlsx->addSheet('Período y conciliación', $resumen);
+   if ($decision) {
+     $supuestos = [
+       ['Concepto', 'Valor', 'Porcentaje'],
+       ['Decisión', $decision->nombre],
+       ['Descripción', $decision->descripcion ?? ''],
+       ['TMAR', '', (float) $decision->tmar / 100],
+       ['Método de depreciación', DecisionInversion::METODOS[$decision->metodo_dep]],
+       ['Costos desde', $decision->referencia_desde],
+       ['Costos hasta', $decision->referencia_hasta],
+       ['Alternativas por completar', $inversion['borradores']],
+     ];
+     if ($inversion['comparacion']) {
+       $comparacion = $inversion['comparacion'];
+       $supuestos[] = ['Horizonte común (años)', $comparacion['horizonte']];
+       $supuestos[] = ['Mayor VPN en el horizonte común', $comparacion['mejor_vpn']['alt']['nombre']];
+       $supuestos[] = ['Recomendación por VPN', $comparacion['ganador']['alt']['nombre'] ?? 'Sin alternativa con VPN positivo'];
+     }
+     foreach ($inversion['errores'] as $error) {
+       $supuestos[] = ['Observación', $error];
+     }
+     $xlsx->addSheet('Decisión de inversión', $supuestos, [2]);
+   }
 
    $resultados = [['Sección', 'Código', 'Cuenta', 'Importe']];
    foreach (['ingresos' => 'Ingresos', 'costos' => 'Costos', 'gastos' => 'Gastos'] as $grupo => $etiqueta) {
@@ -99,21 +126,33 @@ class ReporteController extends Controller {
    $filas[] = ['Totales del período', '', $md, $mod, $cif, $md + $mod + $cif, '', ''];
    $xlsx->addSheet('Costos', $filas);
 
-   $evaluacion = [['Alternativa', 'Inversión', 'Vida útil', 'VPN AI', 'TIR AI', 'VPN DI', 'TIR DI', 'CAUE DI', 'B/C DI', 'TIRV DI', 'Nivel']];
-   $flujos = [['Alternativa', 'Año', 'Ingreso', 'Costo', 'Depreciación', 'UAI', 'Impuesto', 'FNE', 'Salvamento', 'Flujo DI']];
-   foreach ($inversion['evals'] as $alt) {
+   $evaluacion = [['Alternativa', 'Inversión', 'Vida útil', 'VPN', 'TIR', 'CAUE', 'B/C', 'TIRV', 'Nivel', 'VPN horizonte común']];
+   $flujos = [['Alternativa', 'Año', 'Ingreso', 'Costo', 'Flujo de operación', 'Salvamento', 'Flujo neto']];
+   foreach (($inversion['comparacion']['evals'] ?? $inversion['evals']) as $alt) {
      $nombre = $alt['alt']['nombre'];
+     $indicadores = $alt['indicadores'];
      $evaluacion[] = [$nombre, (float) $alt['alt']['costo_inicial'], (int) $alt['n'],
-       $alt['ai']['vpn'], $alt['ai']['tir'] ?? 'N/D', $alt['di']['vpn'], $alt['di']['tir'] ?? 'N/D',
-       $alt['di']['caue'], $alt['di']['bc'] ?? 'N/D', $alt['di']['tirv'] ?? 'N/D', $alt['alt']['nivel'] ?? ''];
-     $flujos[] = [$nombre, 0, '', '', '', '', '', '', '', $alt['flujo_di'][0]];
-     foreach ($alt['filas_di'] as $fila) {
-       $flujos[] = [$nombre, (int) $fila['anio'], $fila['ingreso'], $fila['costo'], $fila['dep'], $fila['uai'],
-         $fila['imp'], $fila['fne'], $fila['salv'], $alt['flujo_di'][$fila['anio']]];
+       $indicadores['vpn'], $indicadores['tir'] ?? 'N/D', $indicadores['caue'],
+       $indicadores['bc'] ?? 'N/D', $indicadores['tirv'] ?? 'N/D', $alt['alt']['nivel'] ?? '', $alt['vpn_hc'] ?? 'N/D'];
+     $flujos[] = [$nombre, 0, '', '', '', '', $alt['flujo'][0]];
+     foreach ($alt['filas'] as $fila) {
+       $flujos[] = [$nombre, (int) $fila['anio'], $fila['ingreso'], $fila['costo'],
+         $fila['fne'], $fila['salv'], $alt['flujo'][$fila['anio']]];
      }
    }
-   $xlsx->addSheet('Evaluación', $evaluacion, [4, 6, 9]);
+   $xlsx->addSheet('Evaluación', $evaluacion, [4, 7]);
    $xlsx->addSheet('Flujos', $flujos);
+
+   $ids = array_column(array_column($inversion['evals'], 'alt'), 'id');
+   $registros = VerificacionManual::whereIn('alt_id', $ids)->get()->groupBy('alt_id');
+   $control = [['Alternativa', ...VerificacionManual::COLUMNAS]];
+   foreach ($inversion['evals'] as $evaluacion) {
+     $manual = $registros->get($evaluacion['alt']['id'], collect())->keyBy('indicador');
+     foreach (VerificacionManual::filas($evaluacion, $manual) as $fila) {
+       $control[] = [$evaluacion['alt']['nombre'], ...array_map(fn ($valor) => is_float($valor) ? round($valor, 2) : ($valor ?? ''), $fila)];
+     }
+   }
+   $xlsx->addSheet('Verificación cruzada', $control);
 
    $content=$xlsx->generate();
    return response($content,200,[

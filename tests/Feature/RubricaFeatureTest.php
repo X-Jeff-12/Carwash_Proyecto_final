@@ -131,7 +131,7 @@ class RubricaFeatureTest extends TestCase
         // Dos alternativas: A (-1000, 500, 500, 500) y B (-2000, 900, 900, 900)
         // Flujo incremental B-A: (-1000, 400, 400, 400) → TIR ≈ 9.70%
         // Con TMAR=8%: TIR_incr > TMAR → elegir B (mayor inversión)
-        $cfg = ['tmar' => 8, 'isr' => 30, 'metodo_dep' => 'lr'];
+        $cfg = ['tmar' => 8, 'metodo_dep' => 'lr'];
         $servA = ['precio'=>10,'md'=>0,'mod'=>0,'nombre'=>'Serv'];
         $altA = ['nombre'=>'A','costo_inicial'=>1000,'valor_salvamento'=>0,'vida_util'=>3,
             'lavados_mes'=>0,'ahorro_anual'=>500,'energia_anual'=>0,'mantenimiento_anual'=>0,'dep_mercado'=>0.15];
@@ -143,7 +143,8 @@ class RubricaFeatureTest extends TestCase
         $this->assertNotEmpty($result['pares']);
         $this->assertNotNull($result['ganador']);
         // TIR del flujo incremental debe existir
-        $this->assertNotNull($result['pares'][0]['tir_incremental']);
+        $this->assertEqualsWithDelta(0.097, $result['pares'][0]['tir_incremental'], 0.001);
+        $this->assertSame('B', $result['ganador']['alt']['nombre']);
     }
 
     /* ═══════════════════════════════════════
@@ -158,7 +159,7 @@ class RubricaFeatureTest extends TestCase
 
     public function test_login_exitoso(): void
     {
-        $user = User::factory()->create(['password' => bcrypt('secret123'), 'role' => 'admin']);
+        $user = User::factory()->create(['password' => bcrypt('secret123'), 'role_id' => 1]);
         $response = $this->post('/login', ['email' => $user->email, 'password' => 'secret123']);
         $response->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
@@ -166,22 +167,22 @@ class RubricaFeatureTest extends TestCase
 
     public function test_viewer_no_puede_guardar_empresa(): void
     {
-        $user = User::factory()->create(['role' => 'viewer']);
+        $user = User::factory()->create(['role_id' => 2]);
         $response = $this->actingAs($user)->post('/empresa', ['nombre' => 'Test']);
         $response->assertStatus(403);
     }
 
-    public function test_editor_puede_acceder_guardar(): void
+    public function test_viewer_puede_ver_dashboard(): void
     {
-        $user = User::factory()->create(['role' => 'editor']);
-        // Editor puede ver dashboard
+        $user = User::factory()->create(['role_id' => 2]);
+        // Viewer puede ver dashboard
         $response = $this->actingAs($user)->get('/');
         $response->assertStatus(200);
     }
 
     public function test_admin_tiene_acceso_total(): void
     {
-        $user = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role_id' => 1]);
         $response = $this->actingAs($user)->get('/');
         $response->assertStatus(200);
         $response = $this->actingAs($user)->get('/reportes');
@@ -190,7 +191,7 @@ class RubricaFeatureTest extends TestCase
 
     public function test_csrf_presente_en_formularios(): void
     {
-        $user = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role_id' => 1]);
         $response = $this->actingAs($user)->get('/empresa');
         $response->assertStatus(200);
         // POST sin token CSRF debe fallar (419)
@@ -203,7 +204,7 @@ class RubricaFeatureTest extends TestCase
 
     public function test_exportar_respaldo_json(): void
     {
-        $user = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role_id' => 1]);
         $response = $this->actingAs($user)->get('/respaldo/exportar');
         $response->assertStatus(200);
         $response->assertHeader('content-type', 'application/json');

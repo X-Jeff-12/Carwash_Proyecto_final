@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Cuenta;
 use App\Models\Venta;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,9 @@ class ContabilidadService
     $td = 0;
     $th = 0;
     foreach ($lineas as $l) {
+      if (in_array((string) $l['cuenta'], Cuenta::CUENTAS_ISR_HISTORICAS, true)) {
+        throw ValidationException::withMessages(['lineas' => 'La cuenta '.$l['cuenta'].' está reservada para el historial.']);
+      }
       if (!DB::table('cuentas')->where('codigo', $l['cuenta'])->exists()) throw ValidationException::withMessages(['lineas' => 'Cuenta no encontrada: ' . $l['cuenta']]);
       $d = (float)$l['debe'];
       $h = (float)$l['haber'];

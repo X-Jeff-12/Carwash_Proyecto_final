@@ -149,7 +149,7 @@ El `DatabaseSeeder` importa datos reales desde `origen_sqlite.json`. Es **no des
 | Form Request | Uso | Reglas destacadas |
 |---|---|---|
 | `AsientoRequest` | Libro diario | Fecha, descripción, tipo (normal/ajuste/cierre), cuentas existentes, arrays debe/haber |
-| `EmpresaRequest` | Parámetros empresa | TMAR y ISR numéricos, periodo con fecha inicio ≤ fin, método depreciación (lr/sda/ddb) |
+| `EmpresaRequest` | Parámetros empresa | TMAR numérica, periodo con fecha inicio ≤ fin, método depreciación (lr/sda/ddb) |
 | `FuenteRequest` | Evidencias | Tipo de evidencia, archivo PDF/JPG/PNG/WebP ≤ 5 MB |
 | `LoginRequest` | Autenticación | Email y password requeridos |
 | `VerificacionRequest` | Control manual | alt_id existente, indicadores numéricos opcionales |
@@ -164,7 +164,7 @@ Toda la lógica de negocio está en `app/Services/FinanzasService.php`:
 `P/F`, `F/P`, `P/A`, `A/P`, `F/A`, `A/F` — usados en valor del dinero en el tiempo y en los cálculos de CAUE/reemplazo.
 
 ### Indicadores por alternativa
-- **VPN** (Valor Presente Neto) — antes y después de impuesto
+- **VPN** (Valor Presente Neto)
 - **TIR** (Tasa Interna de Retorno) — bisección con 300 iteraciones
 - **CAUE** (Costo Anual Uniforme Equivalente) — como beneficio anual neto equivalente
 - **B/C** (Relación Beneficio/Costo) — VP(beneficios) / VP(costos)
@@ -177,8 +177,8 @@ Toda la lógica de negocio está en `app/Services/FinanzasService.php`:
 
 Cada activo/alternativa genera cuadros de depreciación con año, depreciación del periodo, acumulada y valor en libros.
 
-### Evaluación después de impuesto
-`evaluar()` construye flujos antes y después de impuesto, aplicando la depreciación seleccionada y el ISR configurado.
+### Evaluación del flujo neto
+`evaluar()` calcula el flujo de efectivo con la inversión inicial, los ingresos, los costos operativos y el valor de salvamento. La depreciación se presenta en sus propios cuadros.
 
 ### Comparación de alternativas
 `comparar()` calcula VPN a horizonte común (MCM de vidas útiles con reposición) y ordena por VPN y CAUE.
@@ -199,7 +199,7 @@ Cada activo/alternativa genera cuadros de depreciación con año, depreciación 
 ## Gráficas comparativas (T7)
 
 La vista `/inversion/comparar` incluye:
-- **Gráfica de barras VPN** después de impuestos por alternativa
+- **Gráfica de barras VPN** por alternativa
 - **Gráfica TIR vs TMAR** con línea TMAR punteada de referencia
 - **Gráfica CAUE** (beneficio anual equivalente) por alternativa
 - **Tabla TIR Incremental** con comparaciones pareadas, horizonte, TIR incremental, VPN incremental y decisión justificada
@@ -275,7 +275,7 @@ php tests/manual/comprobar_calculos.php
 |--------|--------------|------|
 | **Dashboard** | Resumen de estados financieros, niveles de evidencia | `/` |
 | **Diagnóstico** | Verificación de fuentes por campo clave (≥2 fuentes) | `/diagnostico` |
-| **Empresa** | Configuración: nombre, TMAR, ISR, método depreciación, periodo | `/empresa` |
+| **Empresa** | Configuración: nombre, TMAR, método depreciación, periodo | `/empresa` |
 | **Fuentes** | CRUD de evidencias con archivos adjuntos | `/fuentes` |
 | **Catálogos** | CRUD genérico: servicios, activos, alternativas, ventas, pagos, pendientes, mantenimientos, productos | `/catalogos/{modulo}` |
 | **Libro diario** | Asientos de partida doble con validación de cuadre | `/contabilidad/diario` |
@@ -286,7 +286,7 @@ php tests/manual/comprobar_calculos.php
 | **Caja** | Libro auxiliar de caja con saldo acumulado | `/contabilidad/caja` |
 | **Costos** | Costeo ponderado: MD, MOD, CIF por servicio | `/costos` |
 | **Depreciación** | Cuadros por activo (3 métodos) | `/activos/depreciacion` |
-| **Evaluación** | VPN, TIR, CAUE, B/C, TIRV por alternativa (antes y después de impuesto) | `/inversion/evaluacion` |
+| **Evaluación** | VPN, TIR, CAUE, B/C, TIRV por alternativa | `/inversion/evaluacion` |
 | **Comparación** | Tabla + 3 gráficas + TIR incremental | `/inversion/comparar` |
 | **Verificación** | Cálculo manual vs aplicación | `/inversion/verificacion` |
 | **Sensibilidad** | Análisis ±10%/±20% con coeficiente S% | `/inversion/sensibilidad` |
@@ -320,10 +320,9 @@ php tests/manual/comprobar_calculos.php
 
 1. Los asientos de octubre son reconstrucciones de entrevista, **no** evidencia de depósitos o facturas reales. Debe conciliarse el ingreso por 74 lavados desglosados vs la cifra de $1,200.
 2. Las dos alternativas de hidrolavadora tienen costos **supuestos** ($400 y $500), ahorro anual supuesto de $25 y cero lavados adicionales. Deben sustentarse con cotizaciones reales.
-3. TMAR 12% e ISR 30% son **supuestos académicos**, no tasas tributarias verificadas para una empresa informal.
-4. El modelo tributario preserva el comportamiento original: impuesto = tasa × (ingreso − costo − depreciación), incluso negativo. No asumir deducción ante pérdidas sin revisión.
-5. La cuenta patrimonial 3103 es un cuadre explícito, no prueba de capital aportado.
-6. Los costos unitarios usan ponderaciones iniciales, no tiempos medidos de lavado.
+3. La TMAR del 12% es un **supuesto académico**. La evaluación de inversiones del Car Wash Hernández usa sus flujos de efectivo sin ISR.
+4. La cuenta patrimonial 3103 es un cuadre explícito, no prueba de capital aportado.
+5. Los costos unitarios usan ponderaciones iniciales, no tiempos medidos de lavado.
 
 ## Backup y restauración
 

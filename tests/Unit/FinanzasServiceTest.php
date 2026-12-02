@@ -9,7 +9,7 @@ class FinanzasServiceTest extends TestCase {
  public function test_depreciacion_de_tres_metodos_llega_al_salvamento():void{
   foreach(['lr','sda','ddb'] as $metodo){$d=F::depreciacion($metodo,500,50,5);$this->assertEqualsWithDelta(450,array_sum($d),1e-6);}
  }
- public function test_flujo_antes_impuesto():void{$this->assertEquals([-100.,20.,20.,30.],F::flujoAntes(100,10,3,50,30));}
+ public function test_flujo_neto_con_salvamento():void{$this->assertEquals([-100.,20.,20.,30.],F::flujoNeto(100,10,3,50,30));}
  public function test_equivalencia_anual():void{$this->assertEqualsWithDelta(F::vpn(.1,[-100,50,50])*F::ap(.1,2),F::caue(.1,[-100,50,50]),1e-7);}
 
  /* ── Factores de equivalencia (tablas de interés compuesto, i=10 %, n=5) ── */
@@ -32,9 +32,15 @@ class FinanzasServiceTest extends TestCase {
   $this->assertEqualsWithDelta(200,$ddb[0],1e-9);$this->assertEqualsWithDelta(120,$ddb[1],1e-9);$this->assertEqualsWithDelta(72,$ddb[2],1e-9);
  }
  public function test_depreciacion_invalida_lanza_excepcion():void{$this->expectException(\InvalidArgumentException::class);F::depreciacion('lr',100,200,5);}
- public function test_flujo_despues_de_impuesto():void{
-  [$f,]=F::flujoDespues(1000,100,3,600,100,F::depreciacion('lr',1000,100,3),.30);
-  $this->assertEqualsWithDelta(-1000,$f[0],1e-9);$this->assertEqualsWithDelta(440,$f[1],1e-9);$this->assertEqualsWithDelta(540,$f[3],1e-9);
+ public function test_evaluacion_calcula_un_flujo_independiente_de_la_depreciacion():void{
+  $alternativa = ['costo_inicial'=>1000,'valor_salvamento'=>100,'vida_util'=>3,'lavados_mes'=>10,
+   'energia_anual'=>0,'mantenimiento_anual'=>20,'ahorro_anual'=>0,'dep_mercado'=>.15];
+  $servicio = ['precio'=>5,'md'=>2,'mod'=>2];
+  $recta = F::evaluar($alternativa,$servicio,['tmar'=>12,'metodo_dep'=>'lr']);
+  $acelerada = F::evaluar($alternativa,$servicio,['tmar'=>12,'metodo_dep'=>'sda']);
+  $this->assertSame([-1000.0,100.0,100.0,200.0],$recta['flujo']);
+  $this->assertSame($recta['indicadores'],$acelerada['indicadores']);
+  $this->assertNotSame($recta['deps']['lr']['dep'],$acelerada['deps']['sda']['dep']);
  }
 
  /* ── TIRV (material semana 11: empresa minera, TIO 15 %, k 12 % => 25.41 %) ── */
@@ -63,7 +69,7 @@ class FinanzasServiceTest extends TestCase {
 
  /* ── Horizonte común: mcm(3,5)=15 y VPN con reposición ── */
  public function test_horizonte_comun_mcm():void{
-  $mk=fn($n,$p)=>F::evaluar(['costo_inicial'=>$p,'valor_salvamento'=>0,'vida_util'=>$n,'lavados_mes'=>10,'energia_anual'=>0,'mantenimiento_anual'=>0,'ahorro_anual'=>0,'dep_mercado'=>.15],['precio'=>10,'md'=>1,'mod'=>1],['tmar'=>12,'isr'=>30,'metodo_dep'=>'lr']);
+  $mk=fn($n,$p)=>F::evaluar(['costo_inicial'=>$p,'valor_salvamento'=>0,'vida_util'=>$n,'lavados_mes'=>10,'energia_anual'=>0,'mantenimiento_anual'=>0,'ahorro_anual'=>0,'dep_mercado'=>.15],['precio'=>10,'md'=>1,'mod'=>1],['tmar'=>12,'metodo_dep'=>'lr']);
   $c=F::comparar([$mk(3,100),$mk(5,150)]);
   $this->assertSame(15,$c['horizonte']);
  }

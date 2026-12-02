@@ -12,6 +12,8 @@ class VerificacionRequest extends FormRequest {
             'caue'   => 'nullable|numeric|decimal:0,2',
             'bc'     => 'nullable|numeric|decimal:0,2',
             'nota'   => 'nullable|string|max:1500',
+            'notas'  => 'nullable|array:vpn,tir,caue,bc',
+            'notas.*' => 'nullable|string|max:1500',
         ];
     }
 }

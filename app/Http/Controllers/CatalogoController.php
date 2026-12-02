@@ -11,6 +11,7 @@ use App\Models\Cuenta;
 use App\Models\Fuente;
 use App\Models\Traza;
 use App\Models\Alternativa;
+use App\Models\DecisionInversion;
 use App\Models\Venta;
 use App\Models\PagoPersonal;
 use App\Models\Mantenimiento;
@@ -28,21 +29,33 @@ class CatalogoController extends Controller {
    'pendientes'=>\App\Models\Pendiente::class, 'mantenimientos'=>Mantenimiento::class,
   };
  }
- private function entidades(): array {
+ private function entidades(?string $cuentaExistente = null): array {
+  $cuentas = Cuenta::operativas();
+  if ($cuentaExistente !== null) {
+   $cuentas->orWhere('codigo', $cuentaExistente);
+  }
+
   return ['servicios'=>Servicio::orderBy('nombre')->get(), 'activos'=>Activo::orderBy('nombre')->get(),
-          'cuentas'=>Cuenta::orderBy('codigo')->get(),'fuentes'=>Fuente::orderBy('id')->get()];
+          'cuentas'=>$cuentas->orderBy('codigo')->get(),'fuentes'=>Fuente::orderBy('id')->get()];
  }
  public function index(string $modulo,Request $request){
   $cfg = $this->modulo($modulo);
   $modelo = $this->modelo($modulo);
   $consulta = $modelo::query();
+  $decision = $modulo === 'alternativas' ? DecisionInversion::seleccionada($request) : null;
+  if ($modulo === 'alternativas') {
+   if (!$decision) return redirect()->route('decisiones.index');
+   $consulta->where('decision_id', $decision->id);
+  }
   $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($request) : null;
   if ($periodo) {
    $consulta->with('servicio')->delPeriodo($periodo);
   }
-  $filas = $consulta->orderByDesc('id')->paginate(15)->appends($periodo?->parametros() ?? []);
+  $parametros = $decision ? ['decision' => $decision->id] : ($periodo?->parametros() ?? []);
+  $filas = (clone $consulta)->orderByDesc('id')->paginate(15)->appends($parametros);
   $puedeEditar = $request->user()->isEditor();
-  $ed = $puedeEditar && $request->filled('editar') ? $modelo::query()->findOrFail($request->integer('editar')) : null;
+  $edicion = $decision ? $consulta : $modelo::query();
+  $ed = $puedeEditar && $request->filled('editar') ? $edicion->findOrFail($request->integer('editar')) : null;
   if ($modulo === 'ventas' && $ed?->contabilizado) {
    return redirect()->route('catalogo', ['modulo' => $modulo] + $periodo->parametros())
     ->withErrors(['registro' => 'Esta venta ya está contabilizada.']);
@@ -51,13 +64,22 @@ class CatalogoController extends Controller {
   $ventasPendientes = $modulo === 'ventas' && $puedeEditar && !$mostrarFormulario
    ? Venta::pendientes()->delPeriodo($periodo)->count()
    : 0;
-  $entidades = $mostrarFormulario ? $this->entidades() : [];
+  $entidades = $mostrarFormulario ? $this->entidades($ed?->cuenta_contra) : [];
   $trazas = [];
   if($ed && isset(config('sic.campos_traza')[$modulo])){
    $tipo=$modulo==='alternativas'?'alt':'serv';
    foreach(Traza::where('entidad',$tipo)->where('ref_id',$ed->id)->get() as $r)$trazas[$r->campo][]=$r->fuente_id;
   }
-  return view('catalogo.index',compact('modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo'));
+  $importe = null;
+  if ($modulo === 'ventas' && !$mostrarFormulario && $request->boolean('calcular_venta')) {
+   $datos = $request->validate([
+    'unidades' => 'required|integer|min:1|max:1000000',
+    'precio' => 'required|numeric|decimal:0,2|min:0|max:1000000',
+   ]);
+   $importe = Venta::importe($datos['unidades'], $datos['precio']);
+  }
+
+  return view('catalogo.index',compact('importe', 'modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo', 'decision'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
   $rules=[];$required=['nombre','fecha','tipo','trabajador','tercero','concepto','servicio_id','vida_util'];
@@ -112,21 +134,35 @@ class CatalogoController extends Controller {
  public function guardar(string $modulo,Request $r){
   $cfg=$this->modulo($modulo);$v=$this->recoger($r,$modulo,$cfg);
   $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($r) : null;
-  DB::transaction(function()use($r,$modulo,$v){
+  $decision = $modulo === 'alternativas' ? DecisionInversion::seleccionada($r) : null;
+  abort_if($modulo === 'alternativas' && !$decision, 404);
+  DB::transaction(function()use($r,$modulo,$v,$decision){
    $id=$r->filled('id')?$r->integer('id'):null;$modelo=$this->modelo($modulo);
+   $actual = null;
    if($id){
       $consulta = $modelo::query();
-      if ($modulo === 'ventas') {
+      if ($decision || $modulo === 'ventas') {
        $consulta->lockForUpdate();
+      }
+      if ($decision) {
+       $consulta->where('decision_id', $decision->id);
       }
       $actual = $consulta->findOrFail($id);
       if($modulo==='ventas' && $actual->contabilizado)abort(422,'No se puede editar una venta contabilizada');
+   }
+   if (in_array($v['cuenta_contra'] ?? null, Cuenta::CUENTAS_ISR_HISTORICAS, true)
+       && $actual?->cuenta_contra !== $v['cuenta_contra']) {
+    throw \Illuminate\Validation\ValidationException::withMessages(['cuenta_contra' => 'Esta cuenta está reservada para el historial.']);
+   }
+   if ($actual) {
       $actual->update($v);
    }else{
        if($modulo==='ventas')$v['contabilizado']=0;
        if($modulo==='servicios')$v+=['md'=>0,'mod'=>0,'cif'=>0,'demo'=>0];
-       if($modulo==='alternativas')$v+=['demo'=>0];
-       $id=$modelo::query()->create($v)->getKey();
+       $registro = $decision
+        ? $decision->alternativas()->create($v + ['demo' => 0])
+        : $modelo::query()->create($v);
+       $id = $registro->getKey();
    }
    if(isset(config('sic.campos_traza')[$modulo])&&$r->input('_edit_fuentes')==='1'){
        $tipo=$modulo==='alternativas'?'alt':'serv';
@@ -143,7 +179,7 @@ class CatalogoController extends Controller {
    if($modulo==='servicios')C::recalcularCostos();
    C::log(ucfirst($modulo).' guardado',"#{$id}");
   });
-  $parametros = ['modulo' => $modulo];
+  $parametros = ['modulo' => $modulo] + ($decision ? ['decision' => $decision->id] : []);
   if ($periodo) {
    $fecha = Carbon::parse($v['fecha']);
    $parametros += $v['fecha'] >= $periodo->desde && $v['fecha'] <= $periodo->hasta
@@ -152,13 +188,18 @@ class CatalogoController extends Controller {
   }
   return redirect()->route('catalogo', $parametros)->with('ok', 'Registro guardado.');
  }
- public function borrar(string $modulo,int $id){
+ public function borrar(string $modulo,int $id, Request $request){
   $this->modulo($modulo);
   $modelo = $this->modelo($modulo);
-  $eliminado = DB::transaction(function () use ($modulo, $id, $modelo) {
+  $decision = $modulo === 'alternativas' ? DecisionInversion::seleccionada($request) : null;
+  abort_if($modulo === 'alternativas' && !$decision, 404);
+  $eliminado = DB::transaction(function () use ($modulo, $id, $modelo, $decision) {
    $consulta = $modelo::query();
-   if ($modulo === 'ventas') {
+   if ($decision || $modulo === 'ventas') {
     $consulta->lockForUpdate();
+   }
+   if ($decision) {
+    $consulta->where('decision_id', $decision->id);
    }
    $row = $consulta->findOrFail($id);
    $dep = match ($modulo) {

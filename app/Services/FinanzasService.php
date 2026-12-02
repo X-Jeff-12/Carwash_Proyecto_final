@@ -3,7 +3,6 @@ namespace App\Services;
 
 /** Adaptación a PHP del motor finanzas.py del proyecto original.
  * Convención: CAUE positivo = beneficio anual equivalente, no costo positivo.
- * Advertencia: el modelo tributario preserva el SUPUESTO original de ahorro fiscal ante pérdidas.
  */
 class FinanzasService
 {
@@ -14,12 +13,13 @@ class FinanzasService
     public static function fp(float $i, int $n): float { return pow(1+$i,$n); }
     public static function fa(float $i, int $n): float { return abs($i)<1e-12 ? $n : (pow(1+$i,$n)-1)/$i; }
     public static function vpn(float $i, array $flujos): float { $s=0; foreach($flujos as $t=>$f){$s+=(float)$f/pow(1+$i,$t);}return $s; }
-    public static function tir(array $flujos): ?float {
+    public static function tir(array $flujos, ?array &$pasos = null): ?float {
         if(!count($flujos)||min($flujos)>=0||max($flujos)<=0)return null;
         $lo=-0.9;$hi=10.0; $fl=self::vpn($lo,$flujos);$fh=self::vpn($hi,$flujos);
         if($fl*$fh>0)return null;
         for($k=0;$k<300;$k++){
             $m=($lo+$hi)/2; $fm=self::vpn($m,$flujos);
+            if ($pasos !== null) $pasos[] = [$lo,$hi,$m,$fm];
             if(abs($fm)<1e-9)return $m;
             if($fl*$fm<0){$hi=$m;}else{$lo=$m;$fl=$fm;}
         }
@@ -57,7 +57,7 @@ class FinanzasService
      * Devuelve null si la TIR base o la modificada no existen, o si la TIR base es 0 (cociente indefinido). */
     public static function coefSensibilidad(?float $tirBase, ?float $tirMod, float $delta): ?float {
         if ($tirBase === null || $tirMod === null || abs($tirBase) < 1e-12 || abs($delta) < 1e-12) return null;
-        return (($tirMod - $tirBase) / abs($tirBase)) / $delta * 100;
+        return (($tirMod - $tirBase) / $tirBase) / $delta * 100;
     }
 
     /* ───── Análisis de sensibilidad ─────
@@ -66,7 +66,7 @@ class FinanzasService
      */
     public static function sensibilidad(array $alt, array $serv, array $cfg, array $variaciones = [0.10, 0.20]): array {
         $base = self::evaluar($alt, $serv, $cfg);
-        $baseVPN = $base['di']['vpn']; $baseTIR = $base['di']['tir']; $baseCAUE = $base['di']['caue'];
+        $baseVPN = $base['indicadores']['vpn']; $baseTIR = $base['indicadores']['tir']; $baseCAUE = $base['indicadores']['caue'];
         $variables = [
             'costo_inicial' => 'Inversión inicial ($)',
             'valor_salvamento' => 'Valor de salvamento ($)',
@@ -85,7 +85,7 @@ class FinanzasService
                     $altMod = $alt; $altMod[$campo] = $valorOriginal * (1 + $delta);
                     try {
                         $res = self::evaluar($altMod, $serv, $cfg);
-                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['di']['tir'],$delta)];
+                        $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>$res['indicadores']['vpn'],'tir'=>$res['indicadores']['tir'],'caue'=>$res['indicadores']['caue'],'tirv'=>$res['indicadores']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['indicadores']['tir'],$delta)];
                     } catch (\Throwable $e) {
                         $filasCampo[] = ['delta'=>$delta,'valor_mod'=>$altMod[$campo],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'s_tir'=>null,'error'=>$e->getMessage()];
                     }
@@ -103,7 +103,7 @@ class FinanzasService
             foreach ([-1, 1] as $signo) {
                 $delta = $signo * $pct;
                 $cfgMod = $cfg; $cfgMod['tmar'] = $tmarOrig * (1 + $delta);
-                try { $res = self::evaluar($alt, $serv, $cfgMod); $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>$res['di']['vpn'],'tir'=>$res['di']['tir'],'caue'=>$res['di']['caue'],'tirv'=>$res['di']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['di']['tir'],$delta)]; }
+                try { $res = self::evaluar($alt, $serv, $cfgMod); $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>$res['indicadores']['vpn'],'tir'=>$res['indicadores']['tir'],'caue'=>$res['indicadores']['caue'],'tirv'=>$res['indicadores']['tirv']??null,'s_tir'=>self::coefSensibilidad($baseTIR,$res['indicadores']['tir'],$delta)]; }
                 catch (\Throwable $e) { $filasTMAR[] = ['delta'=>$delta,'valor_mod'=>$cfgMod['tmar'],'vpn'=>null,'tir'=>null,'caue'=>null,'tirv'=>null,'s_tir'=>null,'error'=>$e->getMessage()]; }
             }
         }
@@ -158,18 +158,8 @@ class FinanzasService
         foreach($dep as $t=>$d){$a+=$d;$l-=$d;$r[]=['anio'=>$t+1,'dep'=>$d,'acum'=>$a,'libro'=>$l];}
         return $r;
     }
-    public static function flujoAntes(float $p,float $s,int $n,float $ing,float $costo): array {
+    public static function flujoNeto(float $p,float $s,int $n,float $ing,float $costo): array {
         $f=array_merge([-$p],array_fill(0,$n,$ing-$costo));$f[$n]+=$s;return $f;
-    }
-    public static function flujoDespues(float $p,float $s,int $n,float $ing,float $costo,array $deps,float $t): array {
-        $flujo=[-$p];$filas=[];$libro=$p;
-        for($k=1;$k<=$n;$k++){
-            $d=$deps[$k-1];$libro-=$d;$uai=$ing-$costo-$d;$imp=$uai*$t;$fne=$ing-$costo-$imp;
-            $extra=$k===$n?$s-($s-$libro)*$t:0;
-            $filas[]=['anio'=>$k,'ingreso'=>$ing,'costo'=>$costo,'dep'=>$d,'uai'=>$uai,'imp'=>$imp,'fne'=>$fne,'salv'=>$extra];
-            $flujo[]=$fne+$extra;
-        }
-        return [$flujo,$filas];
     }
     public static function vidaEconomica(float $p,int $n,float $i,float $costos,float $caida): array {
         $filas=[];$min=INF;$mejor=null;
@@ -181,7 +171,7 @@ class FinanzasService
         return [$filas,$mejor];
     }
     public static function evaluar(array $alt,array $serv,array $cfg): array {
-        $i=(float)($cfg['tmar']??12)/100;$t=(float)($cfg['isr']??30)/100;
+        $i = (float) ($cfg['tmar'] ?? 12) / 100;
         $p=(float)$alt['costo_inicial'];$s=(float)$alt['valor_salvamento'];$n=(int)$alt['vida_util'];
         if($n<1||$p<0||$s<0||$s>$p||$i<=-1)throw new \InvalidArgumentException('Alternativa inválida');
         $precio=(float)$serv['precio'];$cv=(float)$serv['md']+(float)$serv['mod'];
@@ -194,28 +184,37 @@ class FinanzasService
             $deps[$clave]=['nombre'=>$nombre,'dep'=>$d,'cuadro'=>self::cuadro($p,$d)];
         }
         $metodo=$cfg['metodo_dep']??'lr';if(!isset($deps[$metodo]))$metodo='lr';
-        $ai=self::flujoAntes($p,$s,$n,$ing,$costo);
-        [$di,$filas]=self::flujoDespues($p,$s,$n,$ing,$costo,$deps[$metodo]['dep'],$t);
-        $benAI=array_merge([0],array_fill(0,$n,$ing));$benAI[$n]+=$s;
-        $cosAI=array_merge([$p],array_fill(0,$n,$costo));
-        $benDI=array_merge([0],array_fill(0,$n,$ing));$benDI[$n]+=$filas[$n-1]['salv'];
-        $cosDI=array_merge([$p],array_map(fn($f)=>$costo+$f['imp'],$filas));
-        [$ve,$veAnio]=self::vidaEconomica($p,$n,$i,$costo,(float)($alt['dep_mercado']??0.15));
-        $metDep=$deps[$metodo]['dep'];
-        $obtener=function(float $num)use($p,$s,$n,$precio,$cv,$ahorro,$alt,$metDep,$t,$i){
-            $ing=$num*12*$precio+$ahorro;$c=$num*12*$cv+(float)$alt['energia_anual']+(float)$alt['mantenimiento_anual'];
-            [$fl,]=self::flujoDespues($p,$s,$n,$ing,$c,$metDep,$t);
-            return self::vpn($i,$fl);
-        };
-        $v0=$obtener(0);$pend=$obtener(1)-$v0;
-        $kFin = (float)($cfg['tasa_financiamiento'] ?? $cfg['tmar'] ?? 12) / 100;
-        return ['alt'=>$alt,'serv'=>$serv,'i'=>$i,'t'=>$t,'n'=>$n,'ahorro'=>$ahorro,
-            'equilibrio_lavados'=>$pend<=0?null:max(0,-$v0/$pend),
-            'ingreso'=>$ing,'costo'=>$costo,'cv_unit'=>$cv,'lavados_anio'=>$lav,
-            'deps'=>$deps,'metodo'=>$metodo,'flujo_ai'=>$ai,'flujo_di'=>$di,'filas_di'=>$filas,
-            'ai'=>['vpn'=>self::vpn($i,$ai),'tir'=>self::tir($ai),'caue'=>self::caue($i,$ai),'bc'=>self::bc($i,$benAI,$cosAI),'tirv'=>self::tirv($ai,$i,$kFin)],
-            'di'=>['vpn'=>self::vpn($i,$di),'tir'=>self::tir($di),'caue'=>self::caue($i,$di),'bc'=>self::bc($i,$benDI,$cosDI),'tirv'=>self::tirv($di,$i,$kFin)],
-            'vida_eco'=>$ve,'vida_eco_anio'=>$veAnio];
+        $flujo = self::flujoNeto($p, $s, $n, $ing, $costo);
+        $filas = [];
+        for ($anio = 1; $anio <= $n; $anio++) {
+            $filas[] = [
+                'anio' => $anio,
+                'ingreso' => $ing,
+                'costo' => $costo,
+                'fne' => $ing - $costo,
+                'salv' => $anio === $n ? $s : 0.0,
+            ];
+        }
+        $beneficios = array_merge([0], array_fill(0, $n, $ing));
+        $beneficios[$n] += $s;
+        $costos = array_merge([$p], array_fill(0, $n, $costo));
+        [$ve, $veAnio] = self::vidaEconomica($p, $n, $i, $costo, (float) ($alt['dep_mercado'] ?? 0.15));
+        $costosFijos = (float) $alt['energia_anual'] + (float) $alt['mantenimiento_anual'];
+        $vpnSinLavados = self::vpn($i, self::flujoNeto($p, $s, $n, $ahorro, $costosFijos));
+        $aportePorLavadoMensual = 12 * ($precio - $cv) * self::pa($i, $n);
+        $kFin = (float) ($cfg['tasa_financiamiento'] ?? $cfg['tmar'] ?? 12) / 100;
+
+        return [
+            'tasa_financiamiento' => $kFin, 'alt' => $alt, 'serv' => $serv, 'i' => $i, 'n' => $n,
+            'ahorro' => $ahorro, 'equilibrio_lavados' => $aportePorLavadoMensual <= 0 ? null : max(0, -$vpnSinLavados / $aportePorLavadoMensual),
+            'ingreso' => $ing, 'costo' => $costo, 'cv_unit' => $cv, 'lavados_anio' => $lav,
+            'deps' => $deps, 'metodo' => $metodo, 'flujo' => $flujo, 'filas' => $filas,
+            'indicadores' => [
+                'vpn' => self::vpn($i, $flujo), 'tir' => self::tir($flujo), 'caue' => self::caue($i, $flujo),
+                'bc' => self::bc($i, $beneficios, $costos), 'tirv' => self::tirv($flujo, $i, $kFin),
+            ],
+            'vida_eco' => $ve, 'vida_eco_anio' => $veAnio,
+        ];
     }
     private static function gcd(int $a,int $b): int {while($b!==0){[$a,$b]=[$b,$a%$b];}return $a;}
 
@@ -243,25 +242,26 @@ class FinanzasService
             // Expandir flujos al MCM
             $fA = array_fill(0, $mcm + 1, 0.0);
             $fB = array_fill(0, $mcm + 1, 0.0);
-            for ($c = 0; $c < $mcm / $nA; $c++) for ($j = 0; $j <= $nA; $j++) $fA[$c * $nA + $j] += $actual['flujo_di'][$j];
-            for ($c = 0; $c < $mcm / $nB; $c++) for ($j = 0; $j <= $nB; $j++) $fB[$c * $nB + $j] += $retador['flujo_di'][$j];
+            for ($c = 0; $c < $mcm / $nA; $c++) for ($j = 0; $j <= $nA; $j++) $fA[$c * $nA + $j] += $actual['flujo'][$j];
+            for ($c = 0; $c < $mcm / $nB; $c++) for ($j = 0; $j <= $nB; $j++) $fB[$c * $nB + $j] += $retador['flujo'][$j];
             // Flujo incremental: retador (mayor inversión) – actual (menor inversión)
             $fIncr = [];
             for ($j = 0; $j <= $mcm; $j++) $fIncr[$j] = $fB[$j] - $fA[$j];
             $tirIncr = self::tir($fIncr);
             $vpnIncr = self::vpn($i, $fIncr);
-            $elegir = ($tirIncr !== null && $tirIncr > $i) ? $retador : $actual;
+            $elegir = ($tirIncr === null ? $vpnIncr > 0 : $tirIncr > $i) ? $retador : $actual;
             $pares[] = [
                 'a' => $actual['alt']['nombre'] ?? '', 'inv_a' => (float)$actual['alt']['costo_inicial'],
                 'b' => $retador['alt']['nombre'] ?? '', 'inv_b' => (float)$retador['alt']['costo_inicial'],
                 'horizonte' => $mcm,
+                'flujos_incrementales' => $fIncr,
                 'tir_incremental' => $tirIncr,
                 'vpn_incremental' => $vpnIncr,
                 'tmar' => $tmar,
                 'decision' => $elegir['alt']['nombre'] ?? '',
-                'justificacion' => ($tirIncr !== null && $tirIncr > $i)
+                'justificacion' => $tirIncr===null ? 'TIR indefinida. VAN incremental a la TMAR: '.number_format($vpnIncr,2).($vpnIncr>0?' justifica la inversión adicional.':' no justifica la inversión adicional.') : (($tirIncr !== null && $tirIncr > $i)
                     ? "TIR incremental (" . number_format($tirIncr * 100, 2) . "%) > TMAR ({$tmar}%): se elige la mayor inversión"
-                    : "TIR incremental " . ($tirIncr !== null ? "(" . number_format($tirIncr * 100, 2) . "%)" : "(indefinida)") . " ≤ TMAR ({$tmar}%): se conserva la menor inversión"
+                    : "TIR incremental " . ($tirIncr !== null ? "(" . number_format($tirIncr * 100, 2) . "%)" : "(indefinida)") . " ≤ TMAR ({$tmar}%): se conserva la menor inversión")
             ];
             $actual = $elegir; // El ganador de esta ronda se enfrenta al siguiente
         }
@@ -271,23 +271,32 @@ class FinanzasService
     public static function comparar(array $evals): ?array {
         if(!count($evals))return null;
         $h=1;
-        foreach($evals as $e){$n=$e['n'];$h=(int)($h*$n/self::gcd($h,$n));}
-        if($h>300)throw new \InvalidArgumentException('El horizonte común supera 300 años; reduzca las vidas útiles');
-        foreach($evals as &$e){
-            foreach(['ai','di'] as $tipo){
-                $ciclo=$e['flujo_'.$tipo];$n=$e['n'];$f=array_fill(0,$h+1,0.0);
-                for($k=0;$k<$h/$n;$k++)for($j=0;$j<=$n;$j++)$f[$k*$n+$j]+=$ciclo[$j];
-                $e['vpn_hc_'.$tipo]=self::vpn($e['i'],$f);
+        foreach ($evals as $e) {
+            $n = $e['n'];
+            $h = intdiv($h, self::gcd($h, $n)) * $n;
+            if ($h > 300) {
+                throw new \InvalidArgumentException('Las vidas útiles requieren un horizonte común superior a 300 años. Puedes consultar los indicadores individuales.');
             }
+        }
+        foreach($evals as &$e){
+            $ciclo = $e['flujo'];
+            $n = $e['n'];
+            $f = array_fill(0, $h + 1, 0.0);
+            for ($k = 0; $k < $h / $n; $k++) {
+                for ($j = 0; $j <= $n; $j++) {
+                    $f[$k * $n + $j] += $ciclo[$j];
+                }
+            }
+            $e['vpn_hc'] = self::vpn($e['i'], $f);
         }unset($e);
-        usort($evals,fn($a,$b)=>$b['vpn_hc_di']<=>$a['vpn_hc_di']);
+        usort($evals,fn($a,$b)=>$b['vpn_hc']<=>$a['vpn_hc']);
         $mejorVPN=$evals[0];$mejorCAUE=$evals;
-        usort($mejorCAUE,fn($a,$b)=>$b['di']['caue']<=>$a['di']['caue']);
+        usort($mejorCAUE,fn($a,$b)=>$b['indicadores']['caue']<=>$a['indicadores']['caue']);
         // TIR incremental
         $tirIncr = count($evals) >= 2 ? self::tirIncremental($evals, (float)($evals[0]['i'] * 100)) : null;
         return ['horizonte'=>$h,'mejor_vpn'=>$mejorVPN,'mejor_caue'=>$mejorCAUE[0],
-            'viables'=>array_values(array_filter($evals,fn($e)=>$e['vpn_hc_di']>0)),
-            'ganador'=>$mejorVPN['vpn_hc_di']>0?$mejorVPN:null,'evals'=>$evals,
+            'viables'=>array_values(array_filter($evals,fn($e)=>$e['vpn_hc']>0)),
+            'ganador'=>$mejorVPN['vpn_hc']>0?$mejorVPN:null,'evals'=>$evals,
             'tir_incremental'=>$tirIncr];
     }
 }

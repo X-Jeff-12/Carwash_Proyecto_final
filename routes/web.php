@@ -7,6 +7,7 @@ use App\Http\Controllers\FuenteController;
 use App\Http\Controllers\CatalogoController;
 use App\Http\Controllers\ContabilidadController;
 use App\Http\Controllers\InversionController;
+use App\Http\Controllers\DecisionInversionController;
 use App\Http\Controllers\OperacionController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\UserController;
@@ -22,6 +23,7 @@ Route::get('/reset-password/{token}',[PasswordResetController::class,'showResetF
 Route::post('/reset-password',[PasswordResetController::class,'resetPassword'])->name('password.update');
 
 Route::middleware('auth')->group(function(){
+ Route::post('/calculos/{pagina}',[\App\Http\Controllers\EscenarioController::class,'calcular'])->name('escenario');
  Route::post('/logout',[AuthController::class,'salir'])->name('logout');
 
  // ── Vistas de solo lectura: todos los roles ──
@@ -39,6 +41,7 @@ Route::middleware('auth')->group(function(){
  Route::get('/contabilidad/caja',[ContabilidadController::class,'caja'])->name('caja');
  Route::get('/costos',[ContabilidadController::class,'costos'])->name('costos');
  Route::get('/activos/depreciacion',[InversionController::class,'activosDepreciacion'])->name('activos.depreciacion');
+ Route::get('/inversion/decisiones',[DecisionInversionController::class,'index'])->name('decisiones.index');
  Route::get('/inversion/evaluacion',[InversionController::class,'evaluacion'])->name('evaluacion');
  Route::get('/inversion/comparar',[InversionController::class,'comparar'])->name('comparar');
  Route::get('/inversion/verificacion',[InversionController::class,'verificacion'])->name('verificacion');
@@ -62,6 +65,10 @@ Route::middleware('auth')->group(function(){
   Route::post('/contabilidad/diario',[ContabilidadController::class,'guardar'])->name('diario.guardar');
   Route::delete('/contabilidad/diario/{id}',[ContabilidadController::class,'borrar'])->whereNumber('id')->name('diario.borrar');
   Route::post('/costos/volumen',[ContabilidadController::class,'volumen'])->name('costos.volumen');
+  Route::get('/inversion/decisiones/nueva',[DecisionInversionController::class,'crear'])->name('decisiones.crear');
+  Route::get('/inversion/decisiones/{decision}/editar',[DecisionInversionController::class,'editar'])->whereNumber('decision')->name('decisiones.editar');
+  Route::post('/inversion/decisiones',[DecisionInversionController::class,'guardar'])->name('decisiones.guardar');
+  Route::put('/inversion/decisiones/{decision}',[DecisionInversionController::class,'guardar'])->whereNumber('decision')->name('decisiones.actualizar');
   Route::post('/inversion/verificacion',[InversionController::class,'guardarVerificacion'])->name('verificacion.guardar');
   Route::get('/ventas/revisar',[OperacionController::class,'revisarVentas'])->name('ventas.revisar');
   Route::post('/ventas/contabilizar',[OperacionController::class,'contabilizarVentas'])->name('ventas.contabilizar');

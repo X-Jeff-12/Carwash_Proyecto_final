@@ -23,10 +23,10 @@ class EmpresaController extends Controller
     public function guardar(EmpresaRequest $r)
     {
         $permitidos = [
-            'empresa', 'propietario', 'giro', 'decision', 'alternativas_txt',
+            'empresa', 'propietario', 'giro',
             'integrantes_contables', 'integrantes_sistemas', 'resp_contable',
             'resp_economico', 'resp_app', 'contacto', 'periodo', 'periodo_inicio',
-            'periodo_fin', 'tmar', 'isr', 'metodo_dep', 'carta_firmada',
+            'periodo_fin', 'tmar', 'metodo_dep', 'carta_firmada',
             'ingreso_bruto_estimado', 'ingreso_mes_normal', 'ingreso_incluye_aromas'
         ];
 
@@ -36,12 +36,10 @@ class EmpresaController extends Controller
                     DB::table('config')->updateOrInsert(['k' => $k], ['v' => (string) $r->input($k)]);
                 }
             }
-            foreach (['tmar', 'isr'] as $campo) {
-                Traza::where('entidad', 'cfg')->where('ref_id', 0)->where('campo', $campo)->delete();
-                foreach (array_unique($r->input('f_' . $campo, [])) as $fid) {
-                    if (Fuente::where('id', $fid)->exists()) {
-                        Traza::create(['entidad' => 'cfg', 'ref_id' => 0, 'campo' => $campo, 'fuente_id' => $fid]);
-                    }
+            Traza::where('entidad', 'cfg')->where('ref_id', 0)->where('campo', 'tmar')->delete();
+            foreach (array_unique($r->input('f_tmar', [])) as $fid) {
+                if (Fuente::where('id', $fid)->exists()) {
+                    Traza::create(['entidad' => 'cfg', 'ref_id' => 0, 'campo' => 'tmar', 'fuente_id' => $fid]);
                 }
             }
             C::regenerarAjusteDepreciacion();

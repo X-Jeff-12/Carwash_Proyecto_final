@@ -20,7 +20,7 @@
         ['Libro diario', 'Consulta los asientos y movimientos', 'book', route('diario', $periodo->parametros())],
         ['Costos por servicio', 'Desglose de costos y márgenes', 'cost', route('costos', $periodo->parametros())],
         ['Estados financieros', 'Estado de resultados y balance general', 'bars', route('estados', $periodo->parametros())],
-        ['Comparar inversiones', 'Indicadores de las alternativas registradas', 'trend', route('comparar')],
+        ['Decisiones de inversión', 'Alternativas y resultados de cada decisión', 'trend', route('decisiones.index')],
         ['Reportes y evidencias', 'Informe, fuentes y conciliación', 'evidence', route('reportes', $periodo->parametros())],
     ];
 @endphp

@@ -32,7 +32,7 @@ class ContabilidadController extends Controller
             ->select('movimientos.*', 'c.nombre')
             ->whereIn('movimientos.asiento_id', $asientos->pluck('id')->all())
             ->orderBy('movimientos.id')->get()->groupBy('asiento_id');
-        $cuentas = Cuenta::orderBy('codigo')->get();
+        $cuentas = Cuenta::operativas()->orderBy('codigo')->get();
         $fuentes = Fuente::orderBy('id')->get();
         return view('contabilidad.diario', compact('asientos', 'movs', 'cuentas', 'fuentes', 'periodo'));
     }

@@ -20,7 +20,12 @@ class Venta extends Model {
 
     public function subtotal(): float
     {
-        return round((float) $this->cantidad * (float) $this->precio_unit, 2);
+        return self::importe((float) $this->cantidad, (float) $this->precio_unit);
+    }
+
+    public static function importe(float $cantidad, float $precio): float
+    {
+        return round($cantidad * $precio, 2);
     }
 
     public function servicio() { return $this->belongsTo(Servicio::class, 'servicio_id'); }

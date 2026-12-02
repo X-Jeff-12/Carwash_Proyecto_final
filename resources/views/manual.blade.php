@@ -44,14 +44,15 @@
 </section>
 
 <section class="card">
-    <h2><a href="{{ route('catalogo', ['modulo' => 'alternativas']) }}">Inversiones</a></h2>
-    <p>En <b>Alternativas</b>, empieza por el registro de equipos u opciones. Sigue con <b>Evaluación económica</b> para revisar indicadores y flujos de cada opción, y con <b>Comparación</b> para ver los resultados en conjunto.</p>
+    <h2><a href="{{ route('decisiones.index') }}">Inversiones</a></h2>
+    <p>En <b>Decisiones</b>, crea el estudio, define sus supuestos y registra las opciones desde <b>Alternativas</b>. Sigue con <b>Evaluación económica</b> para revisar indicadores y flujos de cada opción, y con <b>Comparación</b> para ver los resultados en conjunto.</p>
     <p>En <b>Análisis complementario</b> puedes consultar cómo cambian los indicadores en distintos escenarios de Sensibilidad, comparar el equipo actual con posibles reemplazos, contrastar los resultados con cálculos manuales en Verificación cruzada y consultar los factores de Valor del dinero.</p>
 </section>
 
 <section class="card">
     <h2><a href="{{ route('reportes') }}">Reportes y evidencias</a></h2>
-    <p>Desde <b>Informe y exportaciones</b> puedes imprimir el resumen y acceder a PDF, Excel y al respaldo JSON.</p>
+    <p>En <b>Informe y exportaciones</b>, selecciona la decisión de inversión antes de imprimir el resumen o exportar PDF o Excel. Desde esa misma pantalla puedes descargar el respaldo JSON.</p>
+    <p>En los apartados con <b>Ingresar datos de cálculo</b>, prueba un escenario para la decisión o el período que estás consultando. <b>Ver proceso matemático</b> muestra las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
     <p>En <b>Fuentes y evidencias</b> se registran las facturas, cotizaciones, entrevistas y fotografías. Se admiten archivos PDF, JPG, PNG o WebP de hasta 5 MB. <b>Diagnóstico y conciliación</b> muestra las diferencias de ingresos y los datos clave que requieren más fuentes.</p>
 </section>
 

@@ -14,6 +14,8 @@ th{background:#f0f4ff;font-weight:bold;text-align:center}
 td:first-child,th:first-child{text-align:left}
 .right{text-align:right}.center{text-align:center}
 .section{page-break-inside:avoid}
+.section-inversion{page-break-inside:auto}
+.section-inversion .chart{page-break-inside:auto}
 .meta{color:#666;font-size:10px;margin-bottom:16px}
 .total{font-weight:bold;background:#fafafa}
 /* Gráficas CSS */
@@ -29,7 +31,7 @@ td:first-child,th:first-child{text-align:left}
 <body>
 <p class="meta">Período contable {{ $periodo->desde }} al {{ $periodo->hasta }}</p>
 <h1>{{ $cfg['empresa'] ?? 'Car Wash Hernández' }}</h1>
-<p class="meta">Reporte generado: {{ now()->format('d/m/Y H:i') }} &nbsp;|&nbsp; TMAR: {{ number_format((float) ($cfg['tmar'] ?? 12), 2) }}% &nbsp;|&nbsp; ISR: {{ number_format((float) ($cfg['isr'] ?? 30), 2) }}%</p>
+<p class="meta">Reporte generado: {{ now()->format('d/m/Y H:i') }}</p>
 
 {{-- ===== ESTADOS FINANCIEROS ===== --}}
 <div class="section">
@@ -141,31 +143,29 @@ $maxCosto = $maxCosto > 0 ? $maxCosto : 1;
 </div>
 
 {{-- ===== EVALUACIÓN DE INVERSIONES ===== --}}
-@if(!empty($inversion['evals']))
-<div class="section">
-<h2>Evaluación Financiera de Alternativas</h2>
+<div class="section section-inversion">
+<h2>Evaluación financiera de alternativas</h2>
+@include('reportes.decision-resumen')
+@if($inversion['evals'])
 <table>
 <tr><th>Alternativa</th><th>VPN ($)</th><th>TIR (%)</th><th>CAUE ($)</th><th>B/C</th><th>TIRV (%)</th><th>Decisión</th></tr>
 @foreach($inversion['evals'] as $e2)
 <tr>
 <td>{{ $e2['alt']['nombre'] }}</td>
-<td class="right">{{ number_format($e2['di']['vpn'], 2) }}</td>
-<td class="right">{{ $e2['di']['tir'] !== null ? number_format($e2['di']['tir']*100, 2) : '—' }}</td>
-<td class="right">{{ number_format($e2['di']['caue'], 2) }}</td>
-<td class="right">{{ $e2['di']['bc'] !== null ? number_format($e2['di']['bc'], 2) : '—' }}</td>
-<td class="right">{{ isset($e2['di']['tirv']) && $e2['di']['tirv'] !== null ? number_format($e2['di']['tirv']*100, 2) : '—' }}</td>
-<td class="center">{{ $e2['di']['vpn'] > 0 ? '✓ Viable' : '✗ No viable' }}</td>
+<td class="right">{{ number_format($e2['indicadores']['vpn'], 2) }}</td>
+<td class="right">{{ $e2['indicadores']['tir'] !== null ? number_format($e2['indicadores']['tir']*100, 2) : '—' }}</td>
+<td class="right">{{ number_format($e2['indicadores']['caue'], 2) }}</td>
+<td class="right">{{ $e2['indicadores']['bc'] !== null ? number_format($e2['indicadores']['bc'], 2) : '—' }}</td>
+<td class="right">{{ isset($e2['indicadores']['tirv']) && $e2['indicadores']['tirv'] !== null ? number_format($e2['indicadores']['tirv']*100, 2) : '—' }}</td>
+<td class="center">{{ $e2['indicadores']['vpn'] > 0 ? '✓ Viable' : '✗ No viable' }}</td>
 </tr>
 @endforeach
 </table>
-@if($inversion['comparacion']['ganador'] ?? null)
-<p><strong>Mejor alternativa (VPN):</strong> {{ $inversion['comparacion']['ganador']['alt']['nombre'] }}
- — VPN horizonte común: ${{ number_format($inversion['comparacion']['ganador']['vpn_hc_di'], 2) }}</p>
-@endif
+
 
 {{-- Gráfica VPN por alternativa --}}
 @php
-$vpns = array_map(fn($ev) => $ev['di']['vpn'], $inversion['evals']);
+$vpns = array_map(fn($ev) => $ev['indicadores']['vpn'], $inversion['evals']);
 $maxVpn = count($vpns) > 0 ? max(array_map('abs', $vpns)) : 1;
 $maxVpn = $maxVpn > 0 ? $maxVpn : 1;
 @endphp
@@ -173,7 +173,7 @@ $maxVpn = $maxVpn > 0 ? $maxVpn : 1;
 <div class="chart">
 @foreach($inversion['evals'] as $e2)
 @php
-    $vpn = $e2['di']['vpn'];
+    $vpn = $e2['indicadores']['vpn'];
 @endphp
 <div class="chart-bar">
 <span class="chart-label">{{ $e2['alt']['nombre'] }}</span>
@@ -184,12 +184,12 @@ $maxVpn = $maxVpn > 0 ? $maxVpn : 1;
 </div>
 @endforeach
 </div>
-</div>
 @endif
+</div>
 
 {{-- ===== TIR INCREMENTAL ===== --}}
 @if(!empty($inversion['comparacion']['tir_incremental']['pares']))
-<div class="section">
+<div class="section section-inversion">
 <h2>Análisis TIR Incremental</h2>
 <table>
 <tr><th>Comparación</th><th>TIR Incr. (%)</th><th>VPN Incr. ($)</th><th>Decisión</th></tr>

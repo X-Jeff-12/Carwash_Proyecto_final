@@ -1,7 +1,9 @@
 @extends('layouts.app')
 @section('content')
 <h1>Analisis de sensibilidad</h1>
-<p class="lead">Se varía cada variable individualmente (±10% y ±20%) y se recalculan VPN, TIR, CAUE y TIRV después de impuesto. La variable con mayor impacto porcentual sobre el VPN es la más sensible.</p>
+<x-decision-contexto :decision="$decision" />
+
+<p class="lead">Se varía cada variable individualmente (±10% y ±20%) y se recalculan VPN, TIR, CAUE y TIRV. La variable con mayor impacto porcentual sobre el VPN es la más sensible.</p>
 @foreach($errores as $error)<div class="banner danger">{{ $error }}</div>@endforeach
 @forelse($analisis as $a)
 <div class="card">
@@ -41,7 +43,7 @@
 @endif
 </div>
 @empty
-<div class="card">No hay alternativas evaluables. <a href="{{ route('catalogo',['modulo'=>'alternativas']) }}">Crear alternativa</a>.</div>
+<div class="card">No hay alternativas evaluables. <a href="{{ route('catalogo',['modulo'=>'alternativas', 'decision' => $decision?->id]) }}">Crear alternativa</a>.</div>
 @endforelse
 <div class="card"><h2>Interpretación</h2><p>Una variable es más sensible cuando un cambio porcentual pequeño en ella produce un cambio porcentual grande en el VPN. El porcentaje de impacto se calcula como |ΔVPN / VPN_base|. La fórmula de sensibilidad del material es: S = (ΔTIR / TIR_original) ÷ (ΔX / X_original) × 100.</p></div>
 @endsection

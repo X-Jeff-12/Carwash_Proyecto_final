@@ -3,7 +3,7 @@
 
 @section('content')
 @php
-    $parametros = ['modulo' => $modulo] + ($periodo?->parametros() ?? []);
+    $parametros = ['modulo' => $modulo] + ($decision ? ['decision' => $decision->id] : ($periodo?->parametros() ?? []));
     $lista = route('catalogo', $parametros);
     $tiposNumericos = ['money', 'percent', 'number', 'integer', 'count'];
     $formatear = static function ($valor, string $tipo, bool $esInput = false) use ($tiposNumericos) {
@@ -17,11 +17,12 @@
     };
     $esVentas = $modulo === 'ventas';
     $columnas = array_slice($cfg['campos'], 0, 5, true);
-    $tituloFormulario = $ed ? 'Editar registro #'.$ed->id : ($esVentas ? 'Registrar venta' : 'Nuevo registro');
+    $tituloFormulario = $ed ? 'Editar registro #'.$ed->id : ($esVentas ? 'Registrar venta' : ($decision ? 'Agregar alternativa' : 'Nuevo registro'));
 @endphp
 
 @if($mostrarFormulario)
     <h1>{{ $tituloFormulario }}</h1>
+    @if($decision)<x-decision-contexto :decision="$decision" />@endif
     <p class="lead">{{ $cfg['titulo'] }} · {{ $cfg['descripcion'] }}</p>
     <div class="card">
         <form method="POST" action="{{ route('catalogo.guardar', $parametros) }}">
@@ -111,7 +112,7 @@
                 </div>
             @endif
             <div class="actions">
-                <button type="submit" class="btn">{{ $ed ? 'Guardar cambios' : ($esVentas ? 'Guardar venta' : 'Crear registro') }}</button>
+                <button type="submit" class="btn">{{ $ed ? 'Guardar cambios' : ($esVentas ? 'Guardar venta' : ($decision ? 'Guardar alternativa' : 'Crear registro')) }}</button>
                 <a href="{{ $lista }}" class="btn sec">Cancelar</a>
             </div>
         </form>
@@ -120,13 +121,26 @@
     <div class="catalog-heading">
         <h1>{{ $cfg['titulo'] }}</h1>
         @if($puedeEditar)
-            <a class="btn" href="{{ route('catalogo', $parametros + ['nuevo' => 1]) }}">{{ $esVentas ? 'Registrar venta' : 'Nuevo registro' }}</a>
+            <a class="btn" href="{{ route('catalogo', $parametros + ['nuevo' => 1]) }}">{{ $esVentas ? 'Registrar venta' : ($decision ? 'Agregar alternativa' : 'Nuevo registro') }}</a>
         @endif
     </div>
     <p class="lead">{{ $cfg['descripcion'] }}</p>
+    @if($decision)<x-decision-contexto :decision="$decision" />@endif
 
     @if($esVentas)
         <x-periodo-contable :periodo="$periodo" />
+        <details class="card simulador" @if($importe !== null) open @endif>
+            <summary>Calcular importe de una venta</summary>
+            <form method="GET" action="{{ route('catalogo', 'ventas') }}" class="f">
+                <input type="hidden" name="calcular_venta" value="1">
+                <input type="hidden" name="desde" value="{{ $periodo->desde }}">
+                <input type="hidden" name="hasta" value="{{ $periodo->hasta }}">
+                <label>Cantidad de servicios<input type="number" name="unidades" min="1" max="1000000" step="1" value="{{ request('unidades', 1) }}" required></label>
+                <label>Precio unitario ($)<input type="number" name="precio" min="0" max="1000000" step="0.01" value="{{ request('precio', '0.00') }}" required></label>
+                <div class="actions"><button class="btn">Calcular importe</button></div>
+            </form>
+            @if($importe !== null)<p>Importe de la venta <strong>${{ number_format($importe, 2) }}</strong></p>@endif
+        </details>
     @endif
 
     @if($esVentas && $puedeEditar)
@@ -175,7 +189,10 @@
                             </td>
                         @else
                             @foreach($columnas as $campo => $def)
-                                <td>{{ Str::limit((string) $formatear($r->$campo ?? '—', $def[1]), 65) }}</td>
+                                <td>
+                                    {{ Str::limit((string) $formatear($r->$campo ?? '—', $def[1]), 65) }}
+                                    @if($decision && $campo === 'nombre' && (!$r->servicio_id || !$r->vida_util))<span class="tag warn">Borrador</span>@endif
+                                </td>
                             @endforeach
                         @endif
                         <td>
@@ -202,7 +219,7 @@
                             @if($puedeEditar && (!$esVentas || !$r->contabilizado))
                                 <div class="actions">
                                     <a class="btn sec sm" href="{{ route('catalogo', $parametros + ['editar' => $r->id]) }}">Editar</a>
-                                    <form method="POST" action="{{ route('catalogo.borrar', ['modulo' => $modulo, 'id' => $r->id]) }}" onsubmit="return confirm('¿Eliminar el registro #{{ $r->id }}?')">
+                                    <form method="POST" action="{{ route('catalogo.borrar', $parametros + ['id' => $r->id]) }}" onsubmit="return confirm('¿Eliminar el registro #{{ $r->id }}?')">
                                         @csrf
                                         @method('DELETE')
                                         <button class="btn danger sm" type="submit">Borrar</button>
