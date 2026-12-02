@@ -191,7 +191,10 @@
                             @foreach($columnas as $campo => $def)
                                 <td>
                                     {{ Str::limit((string) $formatear($r->$campo ?? '—', $def[1]), 65) }}
-                                    @if($decision && $campo === 'nombre' && (!$r->servicio_id || !$r->vida_util))<span class="tag warn">Borrador</span>@endif
+                                    @if($decision && $campo === 'nombre' && $r->faltantes())
+                                        <span class="tag warn">Borrador</span>
+                                        <small>Falta {{ implode(', ', $r->faltantes()) }}.</small>
+                                    @endif
                                 </td>
                             @endforeach
                         @endif
@@ -201,7 +204,9 @@
                                 <ul>
                                     @foreach($cfg['campos'] as $campo => $def)
                                         @php
-                                            $valor = $formatear($r->$campo ?? '—', $def[1]);
+                                            $valor = $decision && $campo === 'servicio_id'
+                                            ? ($r->servicio?->nombre ?? 'Por seleccionar')
+                                            : $formatear($r->$campo ?? '—', $def[1]);
                                         @endphp
                                         @if($esVentas)
                                             @php

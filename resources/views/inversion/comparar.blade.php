@@ -5,18 +5,23 @@
 <p class="lead">VPN a horizonte común con reposición y CAUE como beneficio neto anual equivalente. Solo un análisis con datos verificados permite recomendar una compra real.</p>
 @if($comparacion)
 <div class="noticia">
-    Horizonte común de {{ $comparacion['horizonte'] }} años. El mayor VPN corresponde a <strong>{{ $comparacion['mejor_vpn']['alt']['nombre'] }}</strong>.
-    @unless($comparacion['ganador'])<strong>Ninguna alternativa alcanza un VPN positivo con estos supuestos.</strong>@endunless
+    @if($comparacion['ganador'])
+        <strong>{{ $comparacion['ganador']['alt']['nombre'] }}</strong> tiene el mayor VPN en el horizonte común de {{ $comparacion['horizonte'] }} años
+        <strong>${{ number_format($comparacion['ganador']['vpn_hc'], 2) }}</strong>.
+    @else
+        <strong>Ninguna alternativa alcanza un VPN positivo con estos supuestos.</strong>
+        El mayor VPN a {{ $comparacion['horizonte'] }} años corresponde a {{ $comparacion['mejor_vpn']['alt']['nombre'] }}.
+    @endif
 </div>
 @endif
 @if(count($evals) >= 2)
-<div class="scroll"><table><thead><tr><th>Alternativa</th><th>Evidencia</th><th class="num">VPN</th><th class="num">VPN horizonte común</th><th class="num">CAUE</th><th class="num">TIR</th><th class="num">TIRV</th><th class="num">B/C</th></tr></thead><tbody>
-@foreach(($comparacion['evals'] ?? $evals) as $e)<tr><td>{{ $e['alt']['nombre'] }}</td><td><span class="tag">{{ $e['alt']['nivel'] }}</span></td><td class="num">{{ number_format($e['indicadores']['vpn'],2) }}</td><td class="num">{{ isset($e['vpn_hc']) ? number_format($e['vpn_hc'], 2) : 'N/D' }}</td><td class="num">{{ number_format($e['indicadores']['caue'],2) }}</td><td class="num">{{ $e['indicadores']['tir']===null?'N/D':number_format(100*$e['indicadores']['tir'],2).'%' }}</td><td class="num">{{ ($e['indicadores']['tirv']??null)===null?'N/D':number_format(100*$e['indicadores']['tirv'],2).'%' }}</td><td class="num">{{ $e['indicadores']['bc']===null?'N/D':number_format($e['indicadores']['bc'],2) }}</td></tr>@endforeach</tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Alternativa</th><th>Evidencia</th><th class="num">Inversión inicial</th><th class="num">Flujo neto anual</th><th class="num">VPN</th><th class="num">VPN horizonte común</th><th class="num">CAUE</th><th class="num">TIR</th><th class="num">TIRV</th><th class="num">B/C</th></tr></thead><tbody>
+@foreach(($comparacion['evals'] ?? $evals) as $e)<tr><td>{{ $e['alt']['nombre'] }}</td><td><span class="tag">{{ $e['alt']['nivel'] }}</span></td><td class="num">${{ number_format($e['alt']['costo_inicial'], 2) }}</td><td class="num">${{ number_format($e['ingreso'] - $e['costo'], 2) }}</td><td class="num">{{ number_format($e['indicadores']['vpn'],2) }}</td><td class="num">{{ isset($e['vpn_hc']) ? number_format($e['vpn_hc'], 2) : 'N/D' }}</td><td class="num">{{ number_format($e['indicadores']['caue'],2) }}</td><td class="num">{{ $e['indicadores']['tir']===null?'N/D':number_format(100*$e['indicadores']['tir'],2).'%' }}</td><td class="num">{{ ($e['indicadores']['tirv']??null)===null?'N/D':number_format(100*$e['indicadores']['tirv'],2).'%' }}</td><td class="num">{{ $e['indicadores']['bc']===null?'N/D':number_format($e['indicadores']['bc'],2) }}</td></tr>@endforeach</tbody></table></div>
 
 {{-- ══════ T7: GRÁFICAS DE COMPARACIÓN ══════ --}}
 @if($comparacion)
-<div class="card">
-<h2>Gráficas comparativas</h2>
+<details class="card">
+<summary>Gráficas comparativas</summary>
 <div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:center;margin:16px 0">
   {{-- Gráfica VPN --}}
   <div style="flex:1 1 280px;min-width:0;max-width:420px">
@@ -108,7 +113,7 @@
     </div>
   </div>
 </div>
-</div>
+</details>
 @endif
 
 {{-- ══════ E6: TIR INCREMENTAL ══════ --}}

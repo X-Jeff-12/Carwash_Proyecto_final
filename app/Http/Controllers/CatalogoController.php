@@ -45,7 +45,7 @@ class CatalogoController extends Controller {
   $decision = $modulo === 'alternativas' ? DecisionInversion::seleccionada($request) : null;
   if ($modulo === 'alternativas') {
    if (!$decision) return redirect()->route('decisiones.index');
-   $consulta->where('decision_id', $decision->id);
+   $consulta->where('decision_id', $decision->id)->with('servicio');
   }
   $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($request) : null;
   if ($periodo) {
@@ -79,6 +79,17 @@ class CatalogoController extends Controller {
    $importe = Venta::importe($datos['unidades'], $datos['precio']);
   }
 
+  if ($decision && $mostrarFormulario) {
+   $costos = array_column(C::costos($decision->referencia())['filas'], null, 'id');
+   $servicios = $entidades['servicios']->map(fn ($servicio) => [
+    'id' => $servicio->id, 'nombre' => $servicio->nombre, 'precio' => (float) $servicio->precio,
+    'costo' => isset($costos[$servicio->id])
+     ? $costos[$servicio->id]['md'] + $costos[$servicio->id]['mod']
+     : ($servicio->es_adicional ? 0.0 : null),
+   ]);
+   return view('inversion.alternativas.formulario', compact('cfg', 'ed', 'entidades', 'trazas', 'decision', 'servicios'));
+  }
+
   return view('catalogo.index',compact('importe', 'modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo', 'decision'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
@@ -99,6 +110,11 @@ class CatalogoController extends Controller {
     else $base.='|string|max:'.($tipo==='textarea'?'5000':'255');
     $rules[$k]=$base;
   }
+  if ($modulo === 'alternativas') {
+   $rules['costo_inicial'] = 'required|numeric|decimal:0,2|min:0|max:1000000000';
+   $rules['precio_proyectado'] .= '|required_with:precio_actual';
+   $rules['precio_actual'] .= '|lte:precio_proyectado';
+  }
   if ($modulo === 'ventas') {
    $rules['cantidad'] = 'required|integer|min:1|max:1000000';
    $rules['precio_unit'] = 'required|numeric|decimal:0,2|min:0.01|max:1000000';
@@ -106,7 +122,7 @@ class CatalogoController extends Controller {
   foreach($cfg['campos'] as $k=>$def)if($def[1]==='boolean')$r->merge([$k=>$r->input($k,0)]);
   $v=Validator::make($r->all(),$rules)->validate();
   foreach($cfg['campos'] as $k=>$def)if(!array_key_exists($k,$v))$v[$k]=null;
-  $conservaNulo=['valor_mercado','vida_restante'];
+  $conservaNulo=['valor_mercado','vida_restante', ...Alternativa::DATOS_OPCIONALES];
   foreach($cfg['campos'] as $k=>$def)if(in_array($def[1],['number','integer','money','percent','count','boolean'],true)&&($v[$k]===null||$v[$k]==='')&&!in_array($k,$conservaNulo,true))$v[$k]=0;
   foreach($conservaNulo as $k)if(array_key_exists($k,$v)&&$v[$k]==='')$v[$k]=null;
   if($modulo==='servicios' && !(int)$v['es_adicional'] && (float)$v['peso']<=0)throw \Illuminate\Validation\ValidationException::withMessages(['peso'=>'El peso de un servicio de lavado debe ser mayor que cero.']);
@@ -136,7 +152,18 @@ class CatalogoController extends Controller {
   $periodo = $modulo === 'ventas' ? PeriodoContable::deSolicitud($r) : null;
   $decision = $modulo === 'alternativas' ? DecisionInversion::seleccionada($r) : null;
   abort_if($modulo === 'alternativas' && !$decision, 404);
-  DB::transaction(function()use($r,$modulo,$v,$decision){
+  $camposFuente = config('sic.campos_traza.alternativas');
+  $fuenteNueva = [];
+  if ($decision && $r->anyFilled(['cotizacion.campo', 'cotizacion.referencia', 'cotizacion.url', 'cotizacion.importe'])) {
+   $fuenteNueva = $r->validate([
+    'cotizacion.campo' => ['required', Rule::in($camposFuente)],
+    'cotizacion.referencia' => 'required|string|max:500',
+    'cotizacion.url' => 'required|url:http,https|max:2048',
+    'cotizacion.fecha' => 'required|date_format:Y-m-d',
+    'cotizacion.importe' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
+   ])['cotizacion'];
+  }
+  DB::transaction(function()use($r,$modulo,$v,$decision,$fuenteNueva){
    $id=$r->filled('id')?$r->integer('id'):null;$modelo=$this->modelo($modulo);
    $actual = null;
    if($id){
@@ -174,6 +201,15 @@ class CatalogoController extends Controller {
             if(Fuente::where('id',$fid)->exists())Traza::create(['entidad'=>$tipo,'ref_id'=>$id,'campo'=>$campo,'fuente_id'=>$fid]);
           }
        }
+   }
+   if ($fuenteNueva) {
+    $campo = $fuenteNueva['campo'];
+    unset($fuenteNueva['campo']);
+    $fuente = Fuente::create($fuenteNueva + [
+     'tipo' => 'cotizacion', 'anexo' => '', 'demo' => 0,
+     'descripcion' => $v['nombre'].' · '.config("sic.modulos.alternativas.campos.$campo.0"),
+    ]);
+    Traza::create(['entidad' => 'alt', 'ref_id' => $id, 'campo' => $campo, 'fuente_id' => $fuente->id]);
    }
    if($modulo==='activos'){C::regenerarAjusteDepreciacion();C::recalcularCostos();}
    if($modulo==='servicios')C::recalcularCostos();

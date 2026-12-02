@@ -39,7 +39,7 @@ document.addEventListener('submit', async event => {
         });
         if (respuesta.status === 422) {
             const datos = await respuesta.json();
-            aviso.textContent = Object.values(datos.errors).flat().join(' ');
+            aviso.textContent = datos.errors ? Object.values(datos.errors).flat().join(' ') : datos.message;
             return;
         }
         if (!respuesta.ok) throw new Error();
@@ -49,7 +49,12 @@ document.addEventListener('submit', async event => {
         document.querySelector('[data-resultados]').replaceWith(resultado);
         document.querySelector('#proceso-calculo').replaceWith(documento.querySelector('#proceso-calculo'));
         aviso.textContent = 'Resultado del escenario. Los registros originales se conservan.';
-        document.querySelector('[data-abrir-proceso]').click();
+        const comparacion = resultado.querySelector('[data-comparacion-escenario]');
+        if (comparacion) {
+            comparacion.scrollIntoView({block: 'nearest'});
+        } else {
+            document.querySelector('[data-abrir-proceso]').click();
+        }
     } catch {
         aviso.textContent = 'No se pudo calcular. Comprueba la sesión y vuelve a intentarlo.';
     } finally {

@@ -75,6 +75,12 @@ class FinanzasService
             'energia_anual' => 'Energía anual ($)',
             'mantenimiento_anual' => 'Mantenimiento anual ($)',
         ];
+        if (isset($alt['costo_por_servicio'])) {
+            $variables['costo_por_servicio'] = 'Costo variable por servicio ($)';
+        }
+        if (isset($alt['precio_proyectado'])) {
+            $variables['precio_proyectado'] = 'Precio proyectado por servicio ($)';
+        }
         $resultados = []; $maxImpacto = 0; $varMasSensible = '';
         foreach ($variables as $campo => $etiqueta) {
             $valorOriginal = (float)($alt[$campo] ?? 0);
@@ -174,7 +180,13 @@ class FinanzasService
         $i = (float) ($cfg['tmar'] ?? 12) / 100;
         $p=(float)$alt['costo_inicial'];$s=(float)$alt['valor_salvamento'];$n=(int)$alt['vida_util'];
         if($n<1||$p<0||$s<0||$s>$p||$i<=-1)throw new \InvalidArgumentException('Alternativa inválida');
-        $precio=(float)$serv['precio'];$cv=(float)$serv['md']+(float)$serv['mod'];
+        $precioProyectado = (float) ($alt['precio_proyectado'] ?? $serv['precio']);
+        $precioActual = (float) ($alt['precio_actual'] ?? 0);
+        $precio = $precioProyectado - $precioActual;
+        if ($precio < 0) {
+            throw new \InvalidArgumentException('El precio actual supera el precio proyectado.');
+        }
+        $cv = (float) ($alt['costo_por_servicio'] ?? ((float) $serv['md'] + (float) $serv['mod']));
         $lav=(float)$alt['lavados_mes']*12;$ahorro=(float)($alt['ahorro_anual']??0);
         $ing=$lav*$precio+$ahorro;
         $costo=$lav*$cv+(float)$alt['energia_anual']+(float)$alt['mantenimiento_anual'];
@@ -206,6 +218,7 @@ class FinanzasService
 
         return [
             'tasa_financiamiento' => $kFin, 'alt' => $alt, 'serv' => $serv, 'i' => $i, 'n' => $n,
+            'precio_unitario' => $precio, 'precio_proyectado' => $precioProyectado, 'precio_actual' => $precioActual,
             'ahorro' => $ahorro, 'equilibrio_lavados' => $aportePorLavadoMensual <= 0 ? null : max(0, -$vpnSinLavados / $aportePorLavadoMensual),
             'ingreso' => $ing, 'costo' => $costo, 'cv_unit' => $cv, 'lavados_anio' => $lav,
             'deps' => $deps, 'metodo' => $metodo, 'flujo' => $flujo, 'filas' => $filas,

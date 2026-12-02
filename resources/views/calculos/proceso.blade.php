@@ -5,8 +5,8 @@
 @if(in_array($pagina,\App\Services\Escenario::FINANZAS,true) && $pagina!=='reemplazo')
 @foreach($evals as $e)
 <h3>{{ $e['alt']['nombre'] }}</h3>
-<h4>Ingresos y costos anuales</h4><p>Lavados al año = {{ $e['alt']['lavados_mes'] }} × 12 = {{ $e['lavados_anio'] }}.
-Ingreso = {{ $e['lavados_anio'] }} × {{ number_format($e['serv']['precio'], 2) }} + {{ $e['ahorro'] }} = {{ number_format($e['ingreso'],2) }}.
+<h4>Ingresos y costos anuales</h4><p>Servicios al año = {{ $e['alt']['lavados_mes'] }} × 12 = {{ $e['lavados_anio'] }}.
+Ingreso = {{ $e['lavados_anio'] }} × {{ number_format($e['precio_unitario'], 2) }} + {{ $e['ahorro'] }} = {{ number_format($e['ingreso'],2) }}.
 Costo anual = {{ $e['lavados_anio'] }} × {{ number_format($e['cv_unit'], 2) }} + {{ $e['alt']['energia_anual'] }} + {{ $e['alt']['mantenimiento_anual'] }} = {{ number_format($e['costo'],2) }}.</p>
 <h4>Flujo neto de efectivo</h4><p>Flujo = ingreso − costo de operación. El valor de salvamento se suma en el último año.</p>
 <div class="scroll"><table><thead><tr>@foreach(['Año','Ingreso','Costo','Salvamento','Flujo','Factor P/F','VP flujo','VP beneficios','VP costos'] as $col)<th>{{ $col }}</th>@endforeach</tr></thead><tbody>

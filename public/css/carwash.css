@@ -1082,3 +1082,14 @@
 .simulador .f label { display:grid; gap:.35rem; align-content:start; }
 #proceso-calculo { box-sizing: border-box; }
 #proceso-calculo[data-abrir-al-cargar] { max-width: 94vw; }
+
+.alternativa-formulario { display: grid; gap: 1.25rem; }
+.alternativa-grupo { border: 1px solid var(--wash-border); border-radius: 12px; min-width: 0; padding: 1rem; }
+.alternativa-grupo legend { font-weight: 700; padding-inline: .5rem; }
+.alternativa-campo { display: grid; align-content: start; gap: .35rem; min-width: 0; }
+.alternativa-campo input:not([type="checkbox"]), .alternativa-campo select, .alternativa-campo textarea { width: 100%; }
+.alternativa-fuentes { margin-block: .4rem; }
+.alternativa-fuentes summary { cursor: pointer; color: var(--muted); }
+.fuentes-relacion { display: grid; gap: .4rem; margin-block: .5rem; max-height: 13rem; overflow: auto; }
+.fuentes-relacion label { display: flex; align-items: flex-start; gap: .5rem; }
+.fuentes-relacion input { width: auto; }

@@ -101,7 +101,10 @@
      <a href="{{ $pagina === 'venta.importe' ? route('catalogo', ['modulo' => 'ventas'] + $parametrosCalculo) : route($pagina, $parametrosCalculo) }}">Restablecer datos</a>
     </div>
     <p role="status" data-aviso-calculo>{{ !empty($esSimulacion) ? 'Resultado del escenario. Los registros originales se conservan.' : '' }}</p>
-    <div data-resultados @class(['resultado-simulado' => $esSimulacion ?? false])>@yield('content')</div>
+    <div data-resultados @class(['resultado-simulado' => $esSimulacion ?? false])>
+     @if(!empty($evaluacionesGuardadas)) @include('inversion.escenario-resultados') @endif
+     @yield('content')
+    </div>
     @include('calculos.proceso')
     <script defer src="{{ asset('js/escenario.js') }}?v={{ filemtime(public_path('js/escenario.js')) }}"></script>
    @else

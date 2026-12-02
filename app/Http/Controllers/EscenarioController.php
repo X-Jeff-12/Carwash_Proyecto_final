@@ -22,9 +22,10 @@ class EscenarioController extends Controller
 
         DB::beginTransaction();
         try {
+            $base = $decision && $pagina !== 'reemplazo' ? InversionController::calculos($decision)['evals'] : [];
             Escenario::aplicar($pagina, $request, $decision, $periodo);
             $vista = app()->call($accion);
-            $html = $vista->with('paginaEscenario', $pagina)->with('esSimulacion', true)->render();
+            $html = $vista->with('paginaEscenario', $pagina)->with('esSimulacion', true)->with('evaluacionesGuardadas', array_column($base, null, 'alt_id'))->render();
 
             return response($html)->header('Cache-Control', 'no-store');
         } finally {

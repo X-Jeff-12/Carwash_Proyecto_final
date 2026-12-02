@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder {
         DB::table('activos')->whereNull('categoria_equipo')->where('nombre','Aspiradora y sopladora')->update(['categoria_equipo'=>'Aspiradora']);
         DB::table('alternativas')->whereNull('categoria_equipo')->where('nombre','A) Kärcher nueva 220 V · cotización 1 (pendiente)')->update(['categoria_equipo'=>'Hidrolavadora']);
         DB::table('alternativas')->whereNull('categoria_equipo')->where('nombre','B) Kärcher nueva 220 V · cotización 2 (pendiente)')->update(['categoria_equipo'=>'Hidrolavadora']);
+   $this->call(PropuestasCarWash::class);
    $this->command?->info('Datos originales importados. ¡Ojo! Muchos son ESTIMADOS o SUPUESTOS.');
  }
 }

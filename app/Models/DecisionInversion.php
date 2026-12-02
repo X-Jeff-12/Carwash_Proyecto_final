@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\ContabilidadService;
 use App\Services\PeriodoContable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
@@ -27,13 +28,18 @@ class DecisionInversion extends Model
         return $this->hasMany(Alternativa::class, 'decision_id');
     }
 
+    public function scopeVigentes(Builder $consulta): Builder
+    {
+        return $consulta->where('archivada', false);
+    }
+
     public static function seleccionada(Request $request): ?self
     {
         if ($request->has('decision')) {
-            return self::findOrFail($request->integer('decision'));
+            return self::vigentes()->findOrFail($request->integer('decision'));
         }
 
-        return self::orderBy('id')->first();
+        return self::vigentes()->orderBy('id')->first();
     }
 
     public static function crearDesdeConfiguracion(): self

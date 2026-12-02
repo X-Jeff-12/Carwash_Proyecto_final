@@ -52,7 +52,7 @@
 <section class="card">
     <h2><a href="{{ route('reportes') }}">Reportes y evidencias</a></h2>
     <p>En <b>Informe y exportaciones</b>, selecciona la decisión de inversión antes de imprimir el resumen o exportar PDF o Excel. Desde esa misma pantalla puedes descargar el respaldo JSON.</p>
-    <p>En los apartados con <b>Ingresar datos de cálculo</b>, prueba un escenario para la decisión o el período que estás consultando. <b>Ver proceso matemático</b> muestra las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
+    <p>En los apartados con <b>Simular escenario</b>, prueba un escenario para la decisión o el período que estás consultando. <b>Ver proceso matemático</b> muestra las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
     <p>En <b>Fuentes y evidencias</b> se registran las facturas, cotizaciones, entrevistas y fotografías. Se admiten archivos PDF, JPG, PNG o WebP de hasta 5 MB. <b>Diagnóstico y conciliación</b> muestra las diferencias de ingresos y los datos clave que requieren más fuentes.</p>
 </section>
 

@@ -33,6 +33,8 @@ class FuenteController extends Controller
                     'anexo'       => $v['anexo'] ?? '',
                     'demo'        => 0,
                     'archivo'     => $path,
+                    'url'         => $v['url'] ?? null,
+                    'importe'     => $v['importe'] ?? null,
                 ]);
                 C::log('Nueva fuente', $v['descripcion']);
             });

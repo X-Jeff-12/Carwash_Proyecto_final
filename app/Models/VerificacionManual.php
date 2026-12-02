@@ -12,7 +12,7 @@ class VerificacionManual extends Model {
     {
         $datos=[];
         foreach(['costo_inicial','valor_salvamento','vida_util','lavados_mes','energia_anual','mantenimiento_anual','ahorro_anual'] as $campo) $datos[$campo]=(float)$e['alt'][$campo];
-        return $datos+['tmar'=>$e['i'],'metodo'=>$e['metodo'],'precio'=>(float)$e['serv']['precio'],'costo_variable'=>$e['cv_unit']];
+        return $datos+['tmar'=>$e['i'],'metodo'=>$e['metodo'],'precio'=>$e['precio_unitario'],'costo_variable'=>$e['cv_unit']];
     }
 
     public const COLUMNAS=['Indicador','Aplicación','Manual','Diferencia (manual − aplicación)','Tolerancia','Estado','Explicación'];

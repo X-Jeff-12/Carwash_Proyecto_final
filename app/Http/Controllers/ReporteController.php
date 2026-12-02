@@ -27,7 +27,7 @@ class ReporteController extends Controller {
  public function index(Request $request)
  {
    return view('reportes', $this->datos($request) + [
-     'decisiones' => DecisionInversion::orderBy('nombre')->get(['id', 'nombre']),
+     'decisiones' => DecisionInversion::vigentes()->orderBy('nombre')->get(['id', 'nombre']),
    ]);
  }
  public function historial(){ $filas=Bitacora::orderByDesc('id')->paginate(40);return view('historial',compact('filas')); }

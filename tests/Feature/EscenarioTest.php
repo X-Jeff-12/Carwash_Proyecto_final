@@ -19,15 +19,16 @@ class EscenarioTest extends TestCase
         $this->seed();
         $this->actingAs(User::create(['name'=>'Prueba','email'=>'prueba@example.test','password'=>'prueba-temporal','role_id'=>1]));
         $asientos=DB::table('asientos')->count();
+        $ejemplo = DecisionInversion::vigentes()->orderBy('id')->firstOrFail()->alternativas()->orderBy('id')->firstOrFail();
         foreach(Escenario::PAGINAS as $pagina) {
-            $this->get(route($pagina))->assertOk()->assertSee('Ingresar datos de cálculo');
+            $this->get(route($pagina))->assertOk()->assertSee('Simular escenario');
             $datos=['cargo'=>'1101','abono'=>DB::table('cuentas')->where('codigo','!=','1101')->value('codigo'),'importe'=>10,'tipo'=>'normal','base'=>'promedio','metodo'=>'lr'];
             $datos += $this->datosEscenario($pagina);
-            if (isset($datos['alternativas'][1])) $datos['alternativas'][1]['ahorro_anual']=125;
+            if (isset($datos['alternativas'][$ejemplo->id])) $datos['alternativas'][$ejemplo->id]['lavados_mes'] = '8';
             $respuesta=$this->post(route('escenario',$pagina),$datos);
             $respuesta->assertOk()->assertSee('proceso-calculo')->assertSee('resultado-simulado');
-            if ($pagina==='evaluacion') $respuesta->assertSee('73.29');
-            self::assertEquals(25,DB::table('alternativas')->where('id',1)->value('ahorro_anual'));
+            if ($pagina==='evaluacion') $respuesta->assertSee('225.71');
+            self::assertEquals(16, $ejemplo->fresh()->lavados_mes);
             self::assertSame($asientos,DB::table('asientos')->count());
         }
         $this->get(route('valor.tiempo',['capital'=>200,'tasa'=>10,'periodos'=>2]))->assertOk()->assertSee('242.00');
@@ -46,9 +47,10 @@ class EscenarioTest extends TestCase
         self::assertEquals(0,$tabla[4][5]);
         self::assertEqualsWithDelta(100,\App\Services\FinanzasService::coefSensibilidad(-.10,-.11,.10),0.0001);
         $this->get(route('evaluacion'))->assertSee('TIR por interpolación');
-        $this->post(route('verificacion.guardar'),['alt_id'=>1,'vpn'=>-287.18,'notas'=>['vpn'=>'Control por redondeo']])->assertRedirect();
+        $ejemplo = DecisionInversion::vigentes()->orderBy('id')->firstOrFail()->alternativas()->orderBy('id')->firstOrFail();
+        $this->post(route('verificacion.guardar'),['alt_id'=>$ejemplo->id,'vpn'=>1417.71,'notas'=>['vpn'=>'Control por redondeo']])->assertRedirect();
         $this->get(route('verificacion'))->assertSee('Control por redondeo')->assertSee('Coincide');
-        DB::table('alternativas')->where('id',1)->update(['ahorro_anual'=>125]);
+        $ejemplo->update(['ahorro_anual' => 125]);
         $this->get(route('verificacion'))->assertSee('Los datos cambiaron');
         $reemplazos=$this->get(route('reemplazo'))->assertOk()->viewData('resultados');
         self::assertCount(2,$reemplazos[0]['retadores']);
@@ -59,8 +61,8 @@ class EscenarioTest extends TestCase
     {
         $this->seed();
         $this->actingAs(User::factory()->create());
-        $original = DecisionInversion::firstOrFail();
-        $otra = $original->replicate()->fill(['nombre' => 'Compra en otra sucursal', 'tmar' => 8]);
+        $original = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
+        $otra = $original->replicate(['clave_ejemplo'])->fill(['nombre' => 'Compra en otra sucursal', 'tmar' => 8]);
         $otra->save();
         $alternativaOriginal = $original->alternativas()->firstOrFail();
         $retador = $otra->alternativas()->save($alternativaOriginal->replicate()->fill(['nombre' => 'Retador de la sucursal']));
@@ -104,11 +106,13 @@ class EscenarioTest extends TestCase
     {
         $this->seed();
         $this->actingAs(User::factory()->create(['role_id' => 1]));
-        DB::table('decisiones_inversion')->where('id', 1)->update(['isr' => 30]);
+        $decision = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
+        $ejemplo = $decision->alternativas()->orderBy('id')->firstOrFail();
+        DB::table('decisiones_inversion')->where('id', $decision->id)->update(['isr' => 30]);
         DB::table('config')->updateOrInsert(['k' => 'isr'], ['v' => '30']);
 
         $evals = $this->get(route('evaluacion'))->assertOk()
-            ->assertSee('-287.18')->assertDontSee('Después de impuesto')->assertDontSee('ISR')->viewData('evals');
+            ->assertSee('1,417.71')->assertDontSee('Después de impuesto')->assertDontSee('ISR')->viewData('evals');
         $this->get(route('empresa'))->assertOk()->assertDontSee('name="isr"', false);
         $this->get(route('decisiones.crear'))->assertOk()->assertDontSee('name="isr"', false);
         $this->get(route('estados'))->assertOk()->assertSee('522.58')->assertSee('Impuesto municipal');
@@ -120,10 +124,10 @@ class EscenarioTest extends TestCase
         self::assertEqualsWithDelta(90, $prestamo[0][6], 0.001);
 
         $parametros = VerificacionManual::parametros($evals[0]);
-        VerificacionManual::create(['alt_id' => 1, 'indicador' => 'vpn', 'valor' => -287.18, 'nota' => 'Control anterior sin cargo', 'parametros' => $parametros + ['impuesto' => 0]]);
-        VerificacionManual::create(['alt_id' => 1, 'indicador' => 'caue', 'valor' => -70, 'nota' => 'Control anterior con cargo', 'parametros' => $parametros + ['impuesto' => 0.30]]);
+        VerificacionManual::create(['alt_id' => $ejemplo->id, 'indicador' => 'vpn', 'valor' => 1417.71, 'nota' => 'Control anterior sin cargo', 'parametros' => $parametros + ['impuesto' => 0]]);
+        VerificacionManual::create(['alt_id' => $ejemplo->id, 'indicador' => 'caue', 'valor' => -70, 'nota' => 'Control anterior con cargo', 'parametros' => $parametros + ['impuesto' => 0.30]]);
         $this->get(route('verificacion'))->assertOk()->assertSee('Coincide')->assertSee('Los datos cambiaron');
-        $this->assertDatabaseHas('verificacion_manual', ['alt_id' => 1, 'nota' => 'Control anterior con cargo']);
+        $this->assertDatabaseHas('verificacion_manual', ['alt_id' => $ejemplo->id, 'nota' => 'Control anterior con cargo']);
     }
 
     public function test_entrada_invalida_rechazada(): void
@@ -140,9 +144,9 @@ class EscenarioTest extends TestCase
         foreach (Escenario::grupos($pagina, $decision) as $grupo => [$titulo, $campos, $filas]) {
             foreach ($filas as $fila) {
                 foreach ($campos as $campo => $etiqueta) {
-                    $datos[$grupo][$fila['id'] ?? 0][$campo] = number_format(
-                        (float) ($fila[$campo] ?? 0), Escenario::esEntero($campo) ? 0 : 2, '.', ''
-                    );
+                    $valor = $fila[$campo] ?? null;
+                    $datos[$grupo][$fila['id'] ?? 0][$campo] = $valor === null && in_array($campo, \App\Models\Alternativa::DATOS_OPCIONALES, true)
+                        ? '' : number_format((float) $valor, Escenario::esEntero($campo) ? 0 : 2, '.', '');
                 }
             }
         }

@@ -26,18 +26,18 @@ class InversionController extends Controller {
    $alternativas = $decision->alternativas()->with('servicio')->orderBy('id')->get();
    $fuentes = Traza::join('fuentes as f', 'f.id', '=', 'trazas.fuente_id')
     ->where('trazas.entidad', 'alt')->whereIn('trazas.ref_id', $alternativas->modelKeys())
-    ->select('trazas.ref_id', 'trazas.campo', 'trazas.fuente_id', 'f.descripcion', 'f.tipo')
+    ->select('trazas.ref_id', 'trazas.campo', 'trazas.fuente_id', 'f.descripcion', 'f.tipo', 'f.referencia', 'f.url', 'f.fecha', 'f.importe', 'f.archivo')
     ->get()->groupBy('ref_id');
 
    foreach ($alternativas as $alternativa) {
-    if (!$alternativa->servicio || (int) $alternativa->vida_util < 1) {
+    if (!$alternativa->servicio || $alternativa->faltantes()) {
      $borradores++;
      continue;
     }
 
     $servicio = $alternativa->servicio->toArray();
     $costo = $costos[$alternativa->servicio_id] ?? null;
-    if (!$costo && (float) $alternativa->lavados_mes > 0 && !$alternativa->servicio->es_adicional) {
+    if (!$costo && $alternativa->costo_por_servicio === null && (float) $alternativa->lavados_mes > 0 && !$alternativa->servicio->es_adicional) {
      $errores[] = "{$alternativa->nombre}: el período elegido carece de costos unitarios para el servicio base.";
      continue;
     }
@@ -48,6 +48,7 @@ class InversionController extends Controller {
 
     try {
      $evaluacion = F::evaluar($alternativa->toArray(), $servicio, $cfg);
+     $evaluacion['alt_id'] = $alternativa->id;
      $evaluacion['fuentes'] = $fuentes->get($alternativa->id, collect())->all();
      $evals[] = $evaluacion;
     } catch (\InvalidArgumentException $exception) {
@@ -166,7 +167,7 @@ class InversionController extends Controller {
   $cfg = $decision?->only(['tmar']) ?? [];
   $i=(float)($cfg['tmar']??12)/100;
   $activos=Activo::orderBy('id')->get();
-  $alternativas=$decision?->alternativas()->whereNotNull('servicio_id')->where('vida_util', '>=', 1)->orderBy('id')->get() ?? collect();
+  $alternativas=$decision?->alternativas()->whereNotNull('servicio_id')->where('vida_util', '>=', 1)->whereNotNull('costo_inicial')->orderBy('id')->get() ?? collect();
   $retadores=[];
   foreach($alternativas as $a){
    $retadores[]=['categoria'=>mb_strtolower(trim((string) $a->categoria_equipo)), 'nombre'=>$a->nombre,'costo_inicial'=>(float)$a->costo_inicial,'valor_salvamento'=>(float)$a->valor_salvamento,

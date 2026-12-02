@@ -23,6 +23,7 @@
         <div class="actions">
             <a class="btn sec" href="{{ route('catalogo', ['modulo' => 'alternativas', 'decision' => $item->id]) }}">Alternativas</a>
             <a class="btn sec" href="{{ route('evaluacion', ['decision' => $item->id]) }}">Evaluación</a>
+            <a class="btn sec" href="{{ route('comparar', ['decision' => $item->id]) }}">Comparar</a>
             @if(auth()->user()->isEditor())
                 <a class="btn sec" href="{{ route('decisiones.editar', $item) }}">Editar decisión</a>
             @endif

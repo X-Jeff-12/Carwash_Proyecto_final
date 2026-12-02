@@ -15,7 +15,7 @@ class DecisionInversionController extends Controller
 {
     public function index(): View
     {
-        $decisiones = DecisionInversion::withCount('alternativas')->orderByDesc('id')->paginate(15);
+        $decisiones = DecisionInversion::vigentes()->withCount('alternativas')->orderByDesc('id')->paginate(15);
 
         return view('inversion.decisiones.index', compact('decisiones'));
     }
@@ -29,6 +29,7 @@ class DecisionInversionController extends Controller
 
     public function editar(DecisionInversion $decision): View
     {
+        abort_if($decision->archivada, 404);
         return $this->formulario($decision);
     }
 
@@ -43,6 +44,7 @@ class DecisionInversionController extends Controller
 
     public function guardar(Request $request, ?DecisionInversion $decision = null)
     {
+        abort_if($decision?->archivada, 404);
         $datos = $request->validate([
             'nombre' => 'required|string|max:500',
             'descripcion' => 'nullable|string|max:5000',

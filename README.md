@@ -177,6 +177,9 @@ Toda la lógica de negocio está en `app/Services/FinanzasService.php`:
 
 Cada activo/alternativa genera cuadros de depreciación con año, depreciación del periodo, acumulada y valor en libros.
 
+### Datos de las alternativas
+Cuando defines un precio proyectado queda guardado en la alternativa. Si se sustituye un servicio, se resta su precio anterior. Con un costo variable por servicio y un costo fijo anual, el simulador recalcula el costo total al cambiar la cantidad y muestra el VPN guardado junto al simulado.
+
 ### Evaluación del flujo neto
 `evaluar()` calcula el flujo de efectivo con la inversión inicial, los ingresos, los costos operativos y el valor de salvamento. La depreciación se presenta en sus propios cuadros.
 
@@ -319,7 +322,7 @@ php tests/manual/comprobar_calculos.php
 ## Advertencias sobre los datos
 
 1. Los asientos de octubre son reconstrucciones de entrevista, **no** evidencia de depósitos o facturas reales. Debe conciliarse el ingreso por 74 lavados desglosados vs la cifra de $1,200.
-2. Las dos alternativas de hidrolavadora tienen costos **supuestos** ($400 y $500), ahorro anual supuesto de $25 y cero lavados adicionales. Deben sustentarse con cotizaciones reales.
+2. Las propuestas precargadas comparan dos hidrolavadoras para ampliar el lavado de sedanes y dos pulidoras para ofrecer pasteado a máquina. Los precios publicados tienen un enlace en la evidencia de cada alternativa. La demanda, los accesorios y el mantenimiento son estimaciones.
 3. La TMAR del 12% es un **supuesto académico**. La evaluación de inversiones del Car Wash Hernández usa sus flujos de efectivo sin ISR.
 4. La cuenta patrimonial 3103 es un cuadre explícito, no prueba de capital aportado.
 5. Los costos unitarios usan ponderaciones iniciales, no tiempos medidos de lavado.

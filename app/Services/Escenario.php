@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Alternativa;
 use App\Models\DecisionInversion;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -30,19 +31,24 @@ class Escenario
     {
         $grupos = [];
         if (in_array($pagina, self::FINANZAS, true)) {
-            $decision ??= DecisionInversion::orderBy('id')->first();
+            $decision ??= DecisionInversion::vigentes()->orderBy('id')->first();
             if (!$decision) {
                 return [];
             }
             $grupos['tasas'] = ['Tasas', ['tmar' => 'TMAR (%)'], [$decision->only(['tmar'])]];
             $campos = [
                 'costo_inicial' => 'Inversión ($)', 'valor_salvamento' => 'Salvamento ($)', 'vida_util' => 'Vida útil (años)',
-                'lavados_mes' => 'Lavados adicionales por mes', 'energia_anual' => 'Energía anual ($)',
+                'lavados_mes' => 'Servicios adicionales por mes', 'energia_anual' => 'Energía anual ($)',
                 'mantenimiento_anual' => 'Mantenimiento anual ($)', 'ahorro_anual' => 'Ahorro anual ($)',
                 'dep_mercado' => 'Caída anual de valor (%)',
             ];
+            $campos += [
+                'precio_proyectado' => 'Precio proyectado ($)',
+                'precio_actual' => 'Precio actual que se sustituye ($)',
+                'costo_por_servicio' => 'Costo variable por servicio ($)',
+            ];
             $alternativas = self::registros(DB::table('alternativas')->where('decision_id', $decision->id)
-                ->whereNotNull('servicio_id')->where('vida_util', '>=', 1));
+                ->whereNotNull('servicio_id')->whereNotNull('costo_inicial')->where('vida_util', '>=', 1));
             foreach ($alternativas as &$alternativa) {
                 $alternativa['dep_mercado'] = round((float) ($alternativa['dep_mercado'] ?? 0.15) * 100, 2);
             }
@@ -114,10 +120,18 @@ class Escenario
                         'lavados_mes' => 'integer|min:0|max:1000000000',
                         default => 'numeric|decimal:0,2|min:0|max:1000000000',
                     };
-                    $reglas["$prefijo.$campo"] = "required|$regla";
+                    $presencia = in_array($campo, Alternativa::DATOS_OPCIONALES, true) ? 'nullable' : 'required';
+                    $reglas["$prefijo.$campo"] = "$presencia|$regla";
                 }
                 $request->validate($reglas, [], array_combine(array_keys($reglas), array_values($campos)));
                 $valores = array_intersect_key($request->input($prefijo), $campos);
+                if ($grupo === 'alternativas') {
+                    $precios = $valores + $fila;
+                    if ($precios['precio_actual'] !== null
+                        && ($precios['precio_proyectado'] === null || $precios['precio_actual'] > $precios['precio_proyectado'])) {
+                        throw ValidationException::withMessages(["$prefijo.precio_actual" => 'El precio actual debe ser menor o igual al precio proyectado.']);
+                    }
+                }
                 $costo = $valores['costo_inicial'] ?? $valores['costo'] ?? null;
                 if ($costo !== null && $valores['valor_salvamento'] > $costo) {
                     throw ValidationException::withMessages(["$prefijo.valor_salvamento" => 'El salvamento supera el costo de '.$fila['nombre'].'.']);

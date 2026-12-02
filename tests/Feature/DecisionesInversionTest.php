@@ -21,8 +21,8 @@ class DecisionesInversionTest extends TestCase
 
     public function test_registra_alternativas_y_compara_solo_las_de_la_decision(): void
     {
-        $original = DecisionInversion::firstOrFail();
-        $this->assertStringContainsString('hidrolavadora', $original->nombre);
+        $original = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
+        $this->assertStringContainsString('sedanes', $original->nombre);
         $this->assertSame(2, $original->alternativas()->count());
 
         $this->post(route('decisiones.guardar'), $this->datos() + [
@@ -59,7 +59,7 @@ class DecisionesInversionTest extends TestCase
 
     public function test_reporte_y_excel_cambian_de_decision_y_mantienen_el_periodo_contable(): void
     {
-        $original = DecisionInversion::firstOrFail();
+        $original = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
         $decision = DecisionInversion::create($this->datos());
         $this->completar($decision, 'Alternativa exclusiva XLSX');
 
@@ -99,7 +99,7 @@ class DecisionesInversionTest extends TestCase
         $this->put(route('decisiones.actualizar', $decision), array_replace($this->datos(), ['tmar' => '100.00']))
             ->assertSessionHas('ok');
         $this->assertSame(100.0, (float) $decision->fresh()->tmar);
-        $this->assertSame(2, DecisionInversion::count());
+        $this->assertSame(3, DecisionInversion::vigentes()->count());
 
         $this->iniciarSesion(2);
         $this->get(route('decisiones.index'))->assertOk()->assertDontSee('Nueva decisión');

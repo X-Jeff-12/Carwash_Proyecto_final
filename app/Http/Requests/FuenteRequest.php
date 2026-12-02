@@ -12,6 +12,8 @@ class FuenteRequest extends FormRequest {
             'referencia'  => 'required|string|max:500',
             'fecha'       => 'nullable|date',
             'anexo'       => 'nullable|string|max:100',
+            'url'         => 'nullable|url:http,https|max:2048',
+            'importe'     => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
             'archivo'     => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
         ];
     }
