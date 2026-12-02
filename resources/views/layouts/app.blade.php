@@ -5,9 +5,10 @@
     $dashboardView = $paginaActual === 'dashboard';
     $pagina = ($modulo ?? null) === 'ventas' && empty($mostrarFormulario) ? 'venta.importe' : $paginaActual;
     $esFinanciera = in_array($pagina, \App\Services\Escenario::FINANZAS, true);
-    $tieneEscenario = in_array($pagina, \App\Services\Escenario::PAGINAS, true) && (!$esFinanciera || isset($decision));
-    $tieneProceso = $tieneEscenario || in_array($pagina, ['valor.tiempo', 'venta.importe'], true);
-    $parametrosCalculo = (isset($decision) ? ['decision' => $decision->id] : []) + (($periodo ?? null)?->parametros() ?? []);
+    $tieneProceso = ($pagina !== 'dashboard' || !empty($esSimulacion)) && (
+        (in_array($pagina, \App\Services\Escenario::PAGINAS, true) && (!$esFinanciera || isset($decision)))
+        || in_array($pagina, ['valor.tiempo', 'venta.importe'], true)
+    );
     $navigation = config('navegacion.principal');
     $matchesPage = fn (array $destination) => $paginaActual === $destination[0]
         && ($destination[1] ?? null) === request()->route('modulo');
@@ -93,14 +94,9 @@
    @if(session('ok')) <div role="status" style="background:#0cae8e22;border:1px solid #0cae8e;color:#3af0c6;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem">{{ session('ok') }}</div> @endif
    @if($errors->any()) <div role="alert" style="background:#d66b7c22;border:1px solid #d66b7c;color:#ffabb7;padding:.65rem 1rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem"><b>Revisa los datos:</b><ul style="margin:.4rem 0 0;padding-left:1.2rem">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
    @if($tieneProceso)
-    @if($tieneEscenario)
-     @include('calculos.formulario')
-    @endif
-    <div class="acciones-calculo">
-     <button class="btn sec" type="button" data-abrir-proceso>Ver proceso matemático</button>
-     <a href="{{ $pagina === 'venta.importe' ? route('catalogo', ['modulo' => 'ventas'] + $parametrosCalculo) : route($pagina, $parametrosCalculo) }}">Restablecer datos</a>
+    <div class="acciones-calculo hide-print">
+     <button class="btn sec sm" type="button" data-abrir-proceso>Ver proceso matemático</button>
     </div>
-    <p role="status" data-aviso-calculo>{{ !empty($esSimulacion) ? 'Resultado del escenario. Los registros originales se conservan.' : '' }}</p>
     <div data-resultados @class(['resultado-simulado' => $esSimulacion ?? false])>
      @if(!empty($evaluacionesGuardadas)) @include('inversion.escenario-resultados') @endif
      @yield('content')
@@ -111,6 +107,7 @@
     @yield('content')
    @endif
    <footer class="footer">Car Wash Hernández · Sistema de Gestión Contable y Evaluación de Inversiones</footer>
+   @stack('scripts')
   </main>
   <div id="navigation-skeleton" class="navigation-skeleton" aria-hidden="true" hidden>
    <div class="skeleton-body"></div>

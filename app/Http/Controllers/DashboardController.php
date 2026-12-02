@@ -6,22 +6,31 @@ use App\Models\Servicio;
 use App\Models\Activo;
 use App\Models\Alternativa;
 use App\Models\DecisionInversion;
+use App\Models\Venta;
 use App\Models\Traza;
 use Illuminate\Http\Request;
 use App\Services\PeriodoContable;
 
 class DashboardController extends Controller {
- public function index(Request $request){
+ public function index(Request $request)
+ {
   $periodo = PeriodoContable::deSolicitud($request);
-  $est=C::estados($periodo);$c=C::conciliacion($periodo);$costos=C::costos($periodo);$nivel=[];
-  foreach([Asiento::class,Servicio::class,Activo::class,Alternativa::class] as $model){
-   $consulta = $model === Alternativa::class ? Alternativa::whereHas('decision', fn ($q) => $q->vigentes()) : $model::query();
-   foreach($consulta->selectRaw('nivel, COUNT(*) AS n')->groupBy('nivel')->get() as $r){
-    $nivel[$r->nivel]=($nivel[$r->nivel]??0)+$r->n;
+  $est = C::estados($periodo);
+  $saldoCaja = C::saldoFinalCaja($periodo);
+  $resultadosMensuales = C::resultadosMensuales($periodo);
+  $pendientes = Venta::pendientes()->delPeriodo($periodo)->count();
+  $periodoMargenes = $periodo;
+  $costos = C::costos($periodo);
+
+  if (!$costos['filas']) {
+   $referencia = PeriodoContable::referencia(C::cfg());
+   if ($periodo->desde <= $referencia->desde && $periodo->hasta >= $referencia->hasta && $referencia != $periodo) {
+    $costos = C::costos($referencia);
+    $periodoMargenes = $referencia;
    }
   }
-  $totalUsers=\App\Models\User::count();
-  return view('dashboard',compact('est','c','costos','nivel','totalUsers','periodo'));
+
+  return view('dashboard', compact('est', 'costos', 'saldoCaja', 'resultadosMensuales', 'pendientes', 'periodo', 'periodoMargenes'));
  }
  public function diagnostico(Request $request){
   $periodo = PeriodoContable::deSolicitud($request);

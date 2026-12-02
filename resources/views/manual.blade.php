@@ -34,7 +34,7 @@
 
 <section class="card">
     <h2><a href="{{ route('diario') }}">Contabilidad</a></h2>
-    <p><b>Movimientos.</b> Registra asientos normales, de ajuste o de cierre en el Libro diario. El sistema valida que el Debe y el Haber cuadren. Consulta los movimientos por cuenta en el Libro mayor y los saldos inicial y final de la cuenta 1101 en Caja. Usa Desde y Hasta para cambiar el período.</p>
+    <p><b>Movimientos.</b> Registra asientos normales, de ajuste o de cierre en el Libro diario. El sistema valida que el Debe y el Haber cuadren. Consulta los movimientos por cuenta en el Libro mayor y los saldos inicial y final de la cuenta 1101 en Caja. El período de consulta comienza el 1 de octubre de 2026 y llega hasta hoy. Puedes cambiarlo con Desde y Hasta. En Nuevo asiento puedes agregar filas y crear una cuenta contable sin salir del formulario.</p>
     <p><b>Cierre contable.</b> Comprueba los saldos en la Balanza de comprobación, revisa la Hoja de trabajo de 10 columnas y consulta el Estado de resultados y el Balance general en Estados financieros.</p>
 </section>
 
@@ -52,13 +52,13 @@
 <section class="card">
     <h2><a href="{{ route('reportes') }}">Reportes y evidencias</a></h2>
     <p>En <b>Informe y exportaciones</b>, selecciona la decisión de inversión antes de imprimir el resumen o exportar PDF o Excel. Desde esa misma pantalla puedes descargar el respaldo JSON.</p>
-    <p>En los apartados con <b>Simular escenario</b>, prueba un escenario para la decisión o el período que estás consultando. <b>Ver proceso matemático</b> muestra las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
+    <p>En las pantallas con indicadores, abre <b>Ver proceso matemático</b> para consultar las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
     <p>En <b>Fuentes y evidencias</b> se registran las facturas, cotizaciones, entrevistas y fotografías. Se admiten archivos PDF, JPG, PNG o WebP de hasta 5 MB. <b>Diagnóstico y conciliación</b> muestra las diferencias de ingresos y los datos clave que requieren más fuentes.</p>
 </section>
 
 <section class="card">
     <h2>Configuración e historial</h2>
-    <p>En <a href="{{ route('empresa') }}">Configuración</a> se definen los datos del negocio, el período y las tasas de evaluación. El <a href="{{ route('historial') }}">Historial</a> contiene la bitácora de acciones.</p>
+    <p>En <a href="{{ route('empresa') }}">Configuración</a> se definen los datos del negocio, el período del estudio y las tasas de evaluación. El <a href="{{ route('historial') }}">Historial</a> contiene la bitácora de acciones.</p>
     @if(auth()->user()->isAdmin())
         <p>La sección <a href="{{ route('usuarios.index') }}">Usuarios</a> permite administrar cuentas y sus permisos.</p>
     @endif

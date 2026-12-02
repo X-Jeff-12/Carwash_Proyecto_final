@@ -79,8 +79,46 @@ class ContabilidadService
 
   public static function saldoInicialCaja(PeriodoContable $periodo): float
   {
-    return (float) self::movimientos()->where('m.cuenta', '1101')->where('a.fecha', '<', $periodo->desde)
-      ->selectRaw('COALESCE(SUM(m.debe - m.haber), 0) AS saldo')->value('saldo');
+    return self::saldoCaja($periodo->desde, '<');
+  }
+
+  public static function saldoFinalCaja(PeriodoContable $periodo): float
+  {
+    return self::saldoCaja($periodo->hasta, '<=');
+  }
+
+  private static function saldoCaja(string $fecha, string $operador): float
+  {
+    return (float) self::movimientos()->where('m.cuenta', '1101')->where('a.fecha', $operador, $fecha)
+      ->selectRaw('COALESCE(SUM(COALESCE(m.debe, 0) - COALESCE(m.haber, 0)), 0) AS saldo')->value('saldo');
+  }
+
+  public static function resultadosMensuales(PeriodoContable $periodo): array
+  {
+    $meses = self::movimientos()
+      ->join('cuentas as c', 'c.codigo', '=', 'm.cuenta')
+      ->whereIn('a.tipo', ['normal', 'ajuste'])
+      ->whereIn('c.tipo', ['ingreso', 'costo', 'gasto'])
+      ->whereBetween('a.fecha', [$periodo->desde, $periodo->hasta])
+      ->selectRaw('SUBSTR(a.fecha, 1, 7) AS mes')
+      ->selectRaw("SUM(CASE WHEN c.tipo = 'ingreso' THEN COALESCE(m.haber, 0) - COALESCE(m.debe, 0) ELSE 0 END) AS ingresos")
+      ->selectRaw("SUM(CASE WHEN c.tipo IN ('costo', 'gasto') THEN COALESCE(m.debe, 0) - COALESCE(m.haber, 0) ELSE 0 END) AS costos_gastos")
+      ->groupBy('mes')->orderBy('mes')->get()->keyBy('mes')->map(fn ($fila) => (array) $fila)->all();
+
+    $mes = Carbon::parse($periodo->desde)->startOfMonth();
+    $ultimo = Carbon::parse($periodo->hasta)->startOfMonth();
+    if (!$meses || $mes->diffInMonths($ultimo) > 36) {
+      return array_values($meses);
+    }
+
+    $serie = [];
+    while ($mes <= $ultimo) {
+      $clave = $mes->format('Y-m');
+      $serie[] = $meses[$clave] ?? ['mes' => $clave, 'ingresos' => 0, 'costos_gastos' => 0];
+      $mes->addMonth();
+    }
+
+    return $serie;
   }
 
   public static function hoja(?PeriodoContable $periodo = null): array

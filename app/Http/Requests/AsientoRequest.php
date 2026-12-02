@@ -12,12 +12,12 @@ class AsientoRequest extends FormRequest {
             'tipo'        => ['required', Rule::in(['normal', 'ajuste', 'cierre'])],
             'nivel'       => ['required', Rule::in(array_keys(config('sic.niveles')))],
             'fuente_id'   => 'nullable|exists:fuentes,id',
-            'cuenta'      => 'required|array|min:2',
+            'cuenta'      => 'required|list|min:2|max:100',
             'cuenta.*'    => 'nullable|exists:cuentas,codigo',
-            'debe'        => 'required|array',
-            'debe.*'      => 'nullable|numeric|decimal:0,2|min:0',
-            'haber'       => 'required|array',
-            'haber.*'     => 'nullable|numeric|decimal:0,2|min:0',
+            'debe'        => 'required|list|max:100',
+            'debe.*'      => 'nullable|numeric|decimal:0,2|min:0|max:999999999999.99',
+            'haber'       => 'required|list|max:100',
+            'haber.*'     => 'nullable|numeric|decimal:0,2|min:0|max:999999999999.99',
         ];
     }
     public function messages(): array {

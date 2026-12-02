@@ -6,7 +6,7 @@
 @foreach($evals as $e)
 <h3>{{ $e['alt']['nombre'] }}</h3>
 <h4>Ingresos y costos anuales</h4><p>Servicios al año = {{ $e['alt']['lavados_mes'] }} × 12 = {{ $e['lavados_anio'] }}.
-Ingreso = {{ $e['lavados_anio'] }} × {{ number_format($e['precio_unitario'], 2) }} + {{ $e['ahorro'] }} = {{ number_format($e['ingreso'],2) }}.
+Ingreso = {{ $e['lavados_anio'] }} × {{ number_format($e['precio_unitario'], 2) }} + {{ number_format($e['ahorro'], 2) }} = {{ number_format($e['ingreso'],2) }}.
 Costo anual = {{ $e['lavados_anio'] }} × {{ number_format($e['cv_unit'], 2) }} + {{ $e['alt']['energia_anual'] }} + {{ $e['alt']['mantenimiento_anual'] }} = {{ number_format($e['costo'],2) }}.</p>
 <h4>Flujo neto de efectivo</h4><p>Flujo = ingreso − costo de operación. El valor de salvamento se suma en el último año.</p>
 <div class="scroll"><table><thead><tr>@foreach(['Año','Ingreso','Costo','Salvamento','Flujo','Factor P/F','VP flujo','VP beneficios','VP costos'] as $col)<th>{{ $col }}</th>@endforeach</tr></thead><tbody>
@@ -94,6 +94,13 @@ $n=$equipo['vida_restante'] ?? $equipo['vida_util']; $p=$equipo['valor_mercado']
 @elseif($pagina==='venta.importe')
 <p>Importe = cantidad × precio unitario, redondeado a dos decimales.
 @if(isset($importe)) {{ request('unidades') }} × {{ request('precio') }} = ${{ number_format($importe,2) }}. @endif</p>
+@if(!isset($importe) && $filas->isNotEmpty())
+<ul>
+    @foreach($filas->take(3) as $venta)
+        <li>Venta #{{ $venta->id }} · {{ number_format($venta->cantidad, 0) }} × ${{ number_format($venta->precio_unit, 2) }} = ${{ number_format($venta->subtotal(), 2) }}.</li>
+    @endforeach
+</ul>
+@endif
 @elseif($pagina==='valor.tiempo')
 <p>Interés simple = {{ $p }} × {{ $i ?? $tasa/100 }} × {{ $n }}. Monto compuesto = {{ $p }} × (1 + {{ $tasa/100 }})^{{ $n }}. Tasa efectiva = (1 + i/m)^m − 1. Tasa nominal equivalente = m[(1+i)^(1/m) − 1], con m = {{ $m }}.</p>
 <p>F/P = (1+i)^n, P/F = 1/(F/P), F/A = ((F/P)−1)/i, A/F = 1/(F/A), P/A = (F/A) × (P/F), A/P = 1/(P/A). Para i = 0, F/A y P/A son iguales a n.</p>

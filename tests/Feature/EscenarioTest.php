@@ -21,7 +21,13 @@ class EscenarioTest extends TestCase
         $asientos=DB::table('asientos')->count();
         $ejemplo = DecisionInversion::vigentes()->orderBy('id')->firstOrFail()->alternativas()->orderBy('id')->firstOrFail();
         foreach(Escenario::PAGINAS as $pagina) {
-            $this->get(route($pagina))->assertOk()->assertSee('Simular escenario');
+            $vista = $this->get(route($pagina))->assertOk()
+                ->assertDontSee('Simular escenario')->assertDontSee('Restablecer datos');
+            if ($pagina === 'dashboard') {
+                $vista->assertDontSee('Ver proceso matemático');
+            } else {
+                $vista->assertSee('Ver proceso matemático');
+            }
             $datos=['cargo'=>'1101','abono'=>DB::table('cuentas')->where('codigo','!=','1101')->value('codigo'),'importe'=>10,'tipo'=>'normal','base'=>'promedio','metodo'=>'lr'];
             $datos += $this->datosEscenario($pagina);
             if (isset($datos['alternativas'][$ejemplo->id])) $datos['alternativas'][$ejemplo->id]['lavados_mes'] = '8';
@@ -72,8 +78,8 @@ class EscenarioTest extends TestCase
         $params = ['decision' => $otra->id];
 
         $this->get(route('evaluacion', $params))->assertOk()
-            ->assertSee(route('escenario', ['pagina' => 'evaluacion'] + $params))
-            ->assertSee('alternativas['.$retador->id.'][ahorro_anual]')
+            ->assertSee('Ver proceso matemático')
+            ->assertSee($retador->nombre)
             ->assertDontSee('alternativas['.$borrador->id.'][ahorro_anual]')
             ->assertDontSee($alternativaOriginal->nombre);
 

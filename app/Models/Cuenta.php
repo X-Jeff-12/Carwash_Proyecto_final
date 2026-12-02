@@ -10,6 +10,15 @@ class Cuenta extends Model {
     public $timestamps = false;
     protected $fillable = ['codigo', 'nombre', 'tipo', 'naturaleza', 'comportamiento'];
 
+    public const TIPOS = [
+        'activo' => 'Activo',
+        'pasivo' => 'Pasivo',
+        'patrimonio' => 'Patrimonio',
+        'ingreso' => 'Ingreso',
+        'costo' => 'Costo',
+        'gasto' => 'Gasto',
+    ];
+
     public const CUENTAS_ISR_HISTORICAS = ['2103', '7101'];
 
     public function scopeOperativas(Builder $consulta): Builder

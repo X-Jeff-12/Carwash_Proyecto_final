@@ -26,10 +26,17 @@ final readonly class PeriodoContable
             : self::configurado($cfg);
     }
 
+    public static function predeterminado(): self
+    {
+        $hoy = now()->toDateString();
+
+        return new self(min('2026-10-01', $hoy), $hoy);
+    }
+
     public static function deSolicitud(Request $request): self
     {
         if (!$request->hasAny(['desde', 'hasta'])) {
-            return self::configurado();
+            return $request->routeIs('escenario') ? self::configurado() : self::predeterminado();
         }
 
         $fechas = Validator::make($request->only(['desde', 'hasta']), self::reglas())->validate();

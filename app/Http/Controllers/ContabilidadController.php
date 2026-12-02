@@ -9,9 +9,11 @@ use App\Models\Fuente;
 use App\Models\Venta;
 use App\Models\Mantenimiento;
 use App\Models\PagoPersonal;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Services\ContabilidadService as C;
 use App\Services\PeriodoContable;
 
@@ -20,21 +22,62 @@ class ContabilidadController extends Controller
     public function diario(Request $request)
     {
         $periodo = PeriodoContable::deSolicitud($request);
+        $busqueda = $request->validate(['q' => 'nullable|string|max:150'])['q'] ?? '';
         $consulta = Asiento::query();
+        if ($busqueda !== '') {
+            $patron = '%'.$busqueda.'%';
+            $consulta->where(fn ($asientos) => $asientos->whereLike('descripcion', $patron)
+                ->orWhereHas('movimientos', fn ($movimientos) => $movimientos
+                    ->join('cuentas', 'cuentas.codigo', '=', 'movimientos.cuenta')
+                    ->where(fn ($cuentas) => $cuentas->whereLike('cuentas.nombre', $patron)->orWhereLike('cuentas.codigo', $patron))));
+        }
         if ($request->filled('asiento')) {
             $asiento = Asiento::findOrFail($request->integer('asiento'));
             $periodo = new PeriodoContable($asiento->fecha, $asiento->fecha);
             $consulta->whereKey($asiento->id);
         }
         $asientos = $consulta->whereBetween('fecha', [$periodo->desde, $periodo->hasta])
-            ->orderByDesc('fecha')->orderByDesc('id')->paginate(20)->appends($periodo->parametros());
+            ->orderByDesc('fecha')->orderByDesc('id')->paginate(20)->appends($periodo->parametros() + $request->only(['q', 'asiento']));
         $movs = Movimiento::join('cuentas as c', 'c.codigo', '=', 'movimientos.cuenta')
             ->select('movimientos.*', 'c.nombre')
             ->whereIn('movimientos.asiento_id', $asientos->pluck('id')->all())
             ->orderBy('movimientos.id')->get()->groupBy('asiento_id');
         $cuentas = Cuenta::operativas()->orderBy('codigo')->get();
         $fuentes = Fuente::orderBy('id')->get();
-        return view('contabilidad.diario', compact('asientos', 'movs', 'cuentas', 'fuentes', 'periodo'));
+        return view('contabilidad.diario', compact('asientos', 'movs', 'cuentas', 'fuentes', 'periodo', 'busqueda'));
+    }
+
+    public function guardarCuenta(Request $request)
+    {
+        $datos = $request->validate([
+            'codigo' => ['required', 'string', 'max:40', 'regex:/^[0-9][0-9.\-]*$/D', Rule::notIn(Cuenta::CUENTAS_ISR_HISTORICAS), 'unique:cuentas,codigo'],
+            'nombre' => 'required|string|max:255',
+            'tipo' => ['required', Rule::in(array_keys(Cuenta::TIPOS))],
+            'naturaleza' => 'required|in:deudora,acreedora',
+            'comportamiento' => 'nullable|in:fijo,variable',
+        ], [
+            'codigo.regex' => 'El código debe empezar con un número. Puedes usar números, puntos y guiones.',
+            'codigo.not_in' => 'Este código está reservado para el historial.',
+            'codigo.unique' => 'Ya existe una cuenta con este código.',
+        ]);
+
+        try {
+            $cuenta = DB::transaction(function () use ($datos) {
+                $cuenta = Cuenta::create($datos);
+                C::log('Cuenta contable creada', $cuenta->codigo.' · '.$cuenta->nombre);
+
+                return $cuenta;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            if (!Cuenta::whereKey($datos['codigo'])->exists()) {
+                throw $e;
+            }
+            throw ValidationException::withMessages(['codigo' => 'Ya existe una cuenta con este código.']);
+        }
+
+        return $request->expectsJson()
+            ? response()->json($cuenta->only(['codigo', 'nombre']), 201)
+            : back()->with('ok', 'Cuenta contable creada.');
     }
 
     public function guardar(AsientoRequest $r)
@@ -44,6 +87,9 @@ class ContabilidadController extends Controller
         foreach ($v['cuenta'] as $i => $cta) {
             $d = (float)($v['debe'][$i] ?? 0);
             $h = (float)($v['haber'][$i] ?? 0);
+            if (!$cta && ($d > 0 || $h > 0)) {
+                throw ValidationException::withMessages(['lineas' => 'Selecciona una cuenta en la fila '.($i + 1).'.']);
+            }
             if ($cta && ($d > 0 || $h > 0)) $lineas[] = ['cuenta' => $cta, 'debe' => $d, 'haber' => $h];
         }
         $periodo = PeriodoContable::deSolicitud($r);
@@ -75,13 +121,16 @@ class ContabilidadController extends Controller
     public function mayor(Request $request)
     {
         $periodo = PeriodoContable::deSolicitud($request);
+        $busqueda = $request->validate(['q' => 'nullable|string|max:150'])['q'] ?? '';
         $movs = Movimiento::join('asientos as a', 'a.id', '=', 'movimientos.asiento_id')
             ->join('cuentas as c', 'c.codigo', '=', 'movimientos.cuenta')
             ->whereBetween('a.fecha', [$periodo->desde, $periodo->hasta])
+            ->when($busqueda !== '', fn ($consulta) => $consulta->where(fn ($cuentas) => $cuentas
+                ->whereLike('c.nombre', '%'.$busqueda.'%')->orWhereLike('c.codigo', '%'.$busqueda.'%')))
             ->select('movimientos.*', 'a.fecha', 'a.descripcion', 'a.tipo', 'c.nombre as nombre_cuenta')
             ->orderBy('movimientos.cuenta')->orderBy('a.fecha')->orderBy('a.id')->get()->groupBy('cuenta');
         $cuentas = Cuenta::orderBy('codigo')->get()->keyBy('codigo');
-        return view('contabilidad.mayor', compact('movs', 'cuentas', 'periodo'));
+        return view('contabilidad.mayor', compact('movs', 'cuentas', 'periodo', 'busqueda'));
     }
 
     public function balanza(Request $request)

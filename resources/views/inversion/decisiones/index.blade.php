@@ -11,6 +11,8 @@
     </div>
 @endif
 
+<x-busqueda-registros :busqueda="$busqueda" etiqueta="Nombre de la decisión" />
+
 @forelse($decisiones as $item)
     <section class="card">
         <h2>{{ $item->nombre }}</h2>
@@ -30,7 +32,7 @@
         </div>
     </section>
 @empty
-    <p class="card">Aún no hay decisiones de inversión registradas.</p>
+    <p class="card">{{ $busqueda !== '' ? 'No hay decisiones que coincidan con la búsqueda.' : 'Aún no hay decisiones de inversión registradas.' }}</p>
 @endforelse
 
 @if($decisiones->hasPages())

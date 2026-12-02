@@ -10,18 +10,20 @@
 @php
     $metrics = [
         ['Ingresos en libros', '$'.number_format($est['totales']['ingresos'], 2), 'blue', 'wash', 'bars'],
-        ['Costos del período', '$'.number_format($est['totales']['costos'], 2), 'violet', 'coins', 'coins'],
-        ['Resultado del período', '$'.number_format($est['utilidad'], 2), $est['utilidad'] >= 0 ? 'green' : 'red', 'trend', 'trend'],
-        [$costos['usaReferencia'] ? 'Volumen de referencia' : 'Lavados registrados', number_format($costos['base'], 2).' vehículos', 'gold', 'car', 'car'],
+        ['Costos y gastos', '$'.number_format($est['totales']['costos'] + $est['totales']['gastos'], 2), 'violet', 'coins', 'coins'],
+        ['Resultado neto', '$'.number_format($est['utilidad'], 2), $est['utilidad'] >= 0 ? 'green' : 'red', 'trend', 'trend'],
+        ['Saldo de caja al cierre', '$'.number_format($saldoCaja, 2), 'gold', 'coins', 'coins'],
     ];
 
-    $shortcuts = [
-        ['Ventas', 'Consulta las ventas y su estado contable', 'car', route('catalogo', ['modulo' => 'ventas'] + $periodo->parametros())],
-        ['Libro diario', 'Consulta los asientos y movimientos', 'book', route('diario', $periodo->parametros())],
-        ['Costos por servicio', 'Desglose de costos y márgenes', 'cost', route('costos', $periodo->parametros())],
-        ['Estados financieros', 'Estado de resultados y balance general', 'bars', route('estados', $periodo->parametros())],
-        ['Decisiones de inversión', 'Alternativas y resultados de cada decisión', 'trend', route('decisiones.index')],
-        ['Reportes y evidencias', 'Informe, fuentes y conciliación', 'evidence', route('reportes', $periodo->parametros())],
+    $fechas = $periodo->parametros();
+    $shortcuts = auth()->user()->isEditor() ? [
+        ['Registrar venta', 'car', route('catalogo', ['modulo' => 'ventas', 'nuevo' => 1] + $fechas), ''],
+        ['Nuevo asiento', 'book', route('diario', $fechas).'#nuevo-asiento', ''],
+        ['Revisar pendientes', 'evidence', route('ventas.revisar', $fechas), trans_choice('{1} :count venta por contabilizar|[0,*] :count ventas por contabilizar', $pendientes)],
+    ] : [
+        ['Consultar ventas', 'car', route('catalogo', ['modulo' => 'ventas'] + $fechas), ''],
+        ['Libro diario', 'book', route('diario', $fechas), ''],
+        ['Estados financieros', 'bars', route('estados', $fechas), ''],
     ];
 @endphp
 
@@ -35,23 +37,35 @@
     @endforeach
 </dl>
 
+<nav class="dashboard-actions" aria-label="Accesos frecuentes">
+    @foreach($shortcuts as [$label, $icon, $url, $description])
+        <a class="dashboard-shortcut" href="{{ $url }}">
+            <x-ui-icon :name="$icon" />
+            <div><b>{{ $label }}</b>@if($description)<span>{{ $description }}</span>@endif</div>
+        </a>
+    @endforeach
+</nav>
+
 <div class="dashboard-panels">
     {{-- Panel de ingresos --}}
     <section class="dashboard-panel" aria-labelledby="dashboard-incomes">
         <header class="panel-heading">
-            <h2 id="dashboard-incomes"><x-ui-icon name="bars" /> Ingresos en libros</h2>
+            <h2 id="dashboard-incomes"><x-ui-icon name="bars" /> Ingresos y costos por mes</h2>
             <a class="panel-link" href="{{ route('estados', $periodo->parametros()) }}">Estados financieros <x-ui-icon name="chevron" /></a>
         </header>
-        @include('dashboard-income-chart', ['accounts' => $est['ingresos']])
+        @include('dashboard-income-chart', ['meses' => $resultadosMensuales])
     </section>
 
     {{-- Panel de costos por servicio --}}
     <section class="dashboard-panel" aria-labelledby="dashboard-costs">
         <header class="panel-heading">
             <h2 id="dashboard-costs"><x-ui-icon name="cost" /> Rentabilidad por servicio</h2>
-            <a class="panel-link" href="{{ route('costos', $periodo->parametros()) }}">Ver detalle <x-ui-icon name="chevron" /></a>
+            <a class="panel-link" href="{{ route('costos', $periodoMargenes->parametros()) }}">Ver detalle <x-ui-icon name="chevron" /></a>
         </header>
         @if(!empty($costos['filas']))
+            @if($costos['usaReferencia'])
+                <p class="muted">Costeo de referencia del {{ \Illuminate\Support\Carbon::parse($periodoMargenes->desde)->format('d/m/Y') }} al {{ \Illuminate\Support\Carbon::parse($periodoMargenes->hasta)->format('d/m/Y') }}.</p>
+            @endif
             <div class="cost-summary-table">
                 <table>
                     <thead>
@@ -84,38 +98,24 @@
                 </table>
             </div>
         @else
-            <p style="padding:1rem;opacity:.6">No hay datos de costos aún.</p>
+            <p style="padding:1rem;opacity:.6">El período seleccionado carece de volumen para calcular el margen.</p>
         @endif
     </section>
 
-    {{-- Panel de accesos principales --}}
-    <section class="dashboard-panel" aria-labelledby="dashboard-shortcuts">
-        <header class="panel-heading">
-            <h2 id="dashboard-shortcuts"><x-ui-icon name="layers" /> Accesos principales</h2>
-        </header>
-        <div class="dashboard-shortcuts">
-            @foreach($shortcuts as [$label, $description, $icon, $url])
-                <a class="dashboard-shortcut {{ $icon === 'cost' ? 'shortcut-highlight' : '' }}" href="{{ $url }}">
-                    <x-ui-icon :name="$icon" />
-                    <b>{{ $label }}</b>
-                    <span>{{ $description }}</span>
-                </a>
-            @endforeach
-        </div>
-    </section>
 </div>
 
 {{-- Estilos adicionales para tabla de costos --}}
 <style>
 .cost-summary-table { padding: 0 .75rem .75rem; overflow-x: auto; }
 .cost-summary-table table { width: 100%; border-collapse: collapse; font-size: clamp(.75rem, .9vw, .88rem); }
-.cost-summary-table th { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #1a3a5c; color: #7eb4de; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.cost-summary-table th { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #264764; background: #12304a; color: #bdd9ef; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .cost-summary-table td { padding: .45rem .6rem; border-bottom: 1px solid #0d2740; }
 .cost-summary-table tbody tr:hover { background: #0a1f3522; }
+.dashboard-panel .muted { color: var(--wash-muted); }
 .cost-summary-table .tag { font-size: .72rem; padding: .15rem .45rem; border-radius: 4px; font-weight: 600; }
 
 @media print {
-    .cost-summary-table th { color: #333; border-color: #ccc; }
+    .cost-summary-table th { color: #333; background: #eee; border-color: #ccc; }
     .cost-summary-table td { border-color: #ddd; color: black; }
 }
 </style>

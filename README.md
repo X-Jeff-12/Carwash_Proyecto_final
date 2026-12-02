@@ -178,7 +178,7 @@ Toda la lógica de negocio está en `app/Services/FinanzasService.php`:
 Cada activo/alternativa genera cuadros de depreciación con año, depreciación del periodo, acumulada y valor en libros.
 
 ### Datos de las alternativas
-Cuando defines un precio proyectado queda guardado en la alternativa. Si se sustituye un servicio, se resta su precio anterior. Con un costo variable por servicio y un costo fijo anual, el simulador recalcula el costo total al cambiar la cantidad y muestra el VPN guardado junto al simulado.
+Cuando defines un precio proyectado queda guardado en la alternativa. Si se sustituye un servicio, se resta su precio anterior. Con un costo variable por servicio y un costo fijo anual, la evaluación calcula el costo total a partir de la cantidad guardada. En las pantallas de cálculo, **Ver proceso matemático** muestra las fórmulas y los valores utilizados.
 
 ### Evaluación del flujo neto
 `evaluar()` calcula el flujo de efectivo con la inversión inicial, los ingresos, los costos operativos y el valor de salvamento. La depreciación se presenta en sus propios cuadros.

@@ -102,6 +102,83 @@ class PeriodosContablesTest extends TestCase
             ->assertSessionHas('ok');
     }
 
+    public function test_panel_usa_el_periodo_predeterminado_y_agrupa_los_movimientos_por_mes(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 2));
+        $this->registrarMovimiento('2026-09-20', '1101', '3101', 25);
+        $this->registrarMovimiento('2026-11-12', '1101', '4101', 90);
+        $this->registrarMovimiento('2026-11-13', '5101', '1101', 35);
+        $this->registrarMovimiento('2026-12-02', '1101', '4101', 17);
+        $this->registrarMovimiento('2026-12-03', '1101', '4101', 200);
+
+        $parametros = ['desde' => '2026-10-01', 'hasta' => '2026-12-02'];
+        $vista = $this->get(route('dashboard'))->assertOk()
+            ->assertViewHas('periodo', fn ($periodo) => $periodo->parametros() === $parametros)
+            ->assertSee('Costos y gastos')->assertSee('Saldo de caja al cierre')
+            ->assertSee('Revisar pendientes')->assertSee('Ver importes mensuales');
+        $meses = array_column($vista->viewData('resultadosMensuales'), null, 'mes');
+        $this->assertEquals(90, $meses['2026-11']['ingresos']);
+        $this->assertEquals(35, $meses['2026-11']['costos_gastos']);
+        $this->assertEquals(17, $meses['2026-12']['ingresos']);
+        $this->assertArrayNotHasKey('2026-09', $meses);
+        $caja = $this->get(route('caja', $parametros))->assertOk()->viewData('saldo');
+        $this->assertEqualsWithDelta($caja, $vista->viewData('saldoCaja'), 0.005);
+
+        $this->get(route('dashboard', ['desde' => '2026-11-01', 'hasta' => '2026-11-30']))
+            ->assertOk()->assertViewHas('resultadosMensuales', fn ($filas) => array_column($filas, 'mes') === ['2026-11']);
+    }
+
+    public function test_libro_diario_crea_una_cuenta_y_la_usa_en_un_asiento_de_tres_filas(): void
+    {
+        $fechas = ['desde' => '2026-11-01', 'hasta' => '2026-11-30'];
+        $diario = route('diario', $fechas);
+        $rutaCuenta = route('diario.cuentas.guardar');
+        $cuenta = ['codigo' => '5115', 'nombre' => 'Limpieza de filtros', 'tipo' => 'costo', 'naturaleza' => 'deudora'];
+        $respuesta = $this->get($diario)->assertOk()->assertSee('+ Agregar fila')->assertSee('+ Crear cuenta contable');
+        preg_match('/<tbody data-lineas-diario>(.*?)<\/tbody>/s', $respuesta->getContent(), $filasIniciales);
+        $this->assertSame(2, substr_count($filasIniciales[1], 'data-linea-diario'));
+
+        $this->postJson($rutaCuenta, $cuenta)->assertCreated()->assertJsonPath('codigo', '5115');
+        $this->postJson($rutaCuenta, $cuenta)->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->assertDatabaseHas('bitacora', ['accion' => 'Cuenta contable creada']);
+
+        $asiento = ['fecha' => '2026-11-12', 'descripcion' => 'Pago por lavado',
+            'tipo' => 'normal', 'nivel' => 'confirmado', 'cuenta' => ['5115', '5101', '1101'],
+            'debe' => [10, 20, null], 'haber' => [null, null, 30]];
+        $this->from($diario)->post(route('diario.guardar', $fechas), array_replace($asiento, ['haber' => [null, null, 31]]))
+            ->assertSessionHasErrors('lineas');
+        $this->get($diario)->assertOk()->assertSee('value="5115" selected', false)->assertSee('value="31"', false);
+        $this->post(route('diario.guardar', $fechas), $asiento)->assertSessionHas('ok');
+
+        $this->get(route('diario', $fechas + ['q' => 'limpieza de filtros']))->assertOk()
+            ->assertViewHas('asientos', fn ($filas) => $filas->total() === 1);
+        $this->get(route('mayor', $fechas + ['q' => 'filtros']))->assertOk()
+            ->assertViewHas('movs', fn ($filas) => $filas->has(5115) && $filas->count() === 1);
+
+        $this->actingAs(User::factory()->create(['role_id' => 2]));
+        $this->get($diario)->assertOk()->assertDontSee('+ Crear cuenta contable');
+        $this->postJson($rutaCuenta, $cuenta)->assertForbidden();
+    }
+
+    public function test_busqueda_de_ventas_conserva_el_rango_y_busca_por_servicio(): void
+    {
+        DB::table('servicios')->where('id', 1)->update(['nombre' => 'Lavado Taller Norte']);
+        foreach (range(1, 16) as $indice) {
+            $this->venta('2026-11-10');
+        }
+        $this->venta('2026-12-10');
+        $fechas = ['desde' => '2026-11-01', 'hasta' => '2026-11-30'];
+        $ruta = ['modulo' => 'ventas'] + $fechas + ['q' => 'taller norte'];
+
+        $filas = $this->get(route('catalogo', $ruta))->assertOk()
+            ->assertSee('Nombre del servicio')->assertDontSee('Calcular importe de una venta')->viewData('filas');
+        $this->assertSame(16, $filas->total());
+        $this->assertStringContainsString('q=taller%20norte', $filas->nextPageUrl());
+        $this->assertStringContainsString('hasta=2026-11-30', $filas->nextPageUrl());
+        $this->get($filas->nextPageUrl())->assertOk()
+            ->assertViewHas('filas', fn ($pagina) => $pagina->count() === 1);
+    }
+
     private function venta(string $fecha): Venta
     {
         return Venta::create(['fecha' => $fecha, 'servicio_id' => 1, 'cantidad' => 2, 'precio_unit' => 5, 'contabilizado' => 0]);

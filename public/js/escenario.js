@@ -24,42 +24,5 @@ document.addEventListener('click', event => {
     }
     ventana.showModal();
 });
-document.addEventListener('submit', async event => {
-    const formulario = event.target.closest('.simulador form[method="POST"]');
-    if (!formulario) return;
-    event.preventDefault();
-    const boton = formulario.querySelector('button');
-    const aviso = document.querySelector('[data-aviso-calculo]');
-    boton.disabled = true;
-    aviso.textContent = 'Calculando…';
-    try {
-        const respuesta = await fetch(formulario.action, {
-            method:'POST', body:new FormData(formulario),
-            headers:{Accept:'application/json', 'X-Requested-With':'XMLHttpRequest'}
-        });
-        if (respuesta.status === 422) {
-            const datos = await respuesta.json();
-            aviso.textContent = datos.errors ? Object.values(datos.errors).flat().join(' ') : datos.message;
-            return;
-        }
-        if (!respuesta.ok) throw new Error();
-        const documento = new DOMParser().parseFromString(await respuesta.text(),'text/html');
-        const resultado = documento.querySelector('[data-resultados]');
-        if (!resultado) throw new Error();
-        document.querySelector('[data-resultados]').replaceWith(resultado);
-        document.querySelector('#proceso-calculo').replaceWith(documento.querySelector('#proceso-calculo'));
-        aviso.textContent = 'Resultado del escenario. Los registros originales se conservan.';
-        const comparacion = resultado.querySelector('[data-comparacion-escenario]');
-        if (comparacion) {
-            comparacion.scrollIntoView({block: 'nearest'});
-        } else {
-            document.querySelector('[data-abrir-proceso]').click();
-        }
-    } catch {
-        aviso.textContent = 'No se pudo calcular. Comprueba la sesión y vuelve a intentarlo.';
-    } finally {
-        boton.disabled = false;
-    }
-});
-
-if (document.querySelector('dialog[data-abrir-al-cargar]')) document.querySelector('[data-abrir-proceso]').click();
+const procesoInicial = document.querySelector('dialog[data-abrir-al-cargar]');
+if (procesoInicial) document.querySelector('[data-abrir-proceso]').click();

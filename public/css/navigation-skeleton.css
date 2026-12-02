@@ -114,8 +114,7 @@
 
   .skeleton-chart-bar { width: 19%; height: 80%; border-radius: .4rem .4rem 0 0; }
   .skeleton-chart-bar:nth-child(2) { height: 38%; }
-  .skeleton-shortcut { min-height: clamp(104px, 7.65vw, 134px); border: 1px solid #345575; border-radius: .95rem; }
-  .navigation-skeleton .dashboard-shortcuts { margin-top: 1rem; }
+  .skeleton-shortcut { min-height: 3.35rem; border: 1px solid #345575; border-radius: .95rem; }
   .navigation-skeleton .dashboard-metric .skeleton-line { width: 72%; }
 
   @keyframes skeleton-shimmer {

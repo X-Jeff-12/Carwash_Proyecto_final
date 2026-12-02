@@ -13,11 +13,14 @@ use Illuminate\View\View;
 
 class DecisionInversionController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $decisiones = DecisionInversion::vigentes()->withCount('alternativas')->orderByDesc('id')->paginate(15);
+        $busqueda = $request->validate(['q' => 'nullable|string|max:150'])['q'] ?? '';
+        $decisiones = DecisionInversion::vigentes()->withCount('alternativas')
+            ->when($busqueda !== '', fn ($consulta) => $consulta->whereLike('nombre', '%'.$busqueda.'%'))
+            ->orderByDesc('id')->paginate(15)->appends($request->only('q'));
 
-        return view('inversion.decisiones.index', compact('decisiones'));
+        return view('inversion.decisiones.index', compact('decisiones', 'busqueda'));
     }
 
     public function crear(): View

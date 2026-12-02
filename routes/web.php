@@ -63,6 +63,7 @@ Route::middleware('auth')->group(function(){
   Route::post('/catalogos/{modulo}',[CatalogoController::class,'guardar'])->name('catalogo.guardar');
   Route::delete('/catalogos/{modulo}/{id}',[CatalogoController::class,'borrar'])->whereNumber('id')->name('catalogo.borrar');
   Route::post('/contabilidad/diario',[ContabilidadController::class,'guardar'])->name('diario.guardar');
+  Route::post('/contabilidad/diario/cuentas',[ContabilidadController::class,'guardarCuenta'])->name('diario.cuentas.guardar');
   Route::delete('/contabilidad/diario/{id}',[ContabilidadController::class,'borrar'])->whereNumber('id')->name('diario.borrar');
   Route::post('/costos/volumen',[ContabilidadController::class,'volumen'])->name('costos.volumen');
   Route::get('/inversion/decisiones/nueva',[DecisionInversionController::class,'crear'])->name('decisiones.crear');

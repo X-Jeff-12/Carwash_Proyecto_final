@@ -65,10 +65,10 @@
             <div class="dashboard-hero skeleton-dashboard-hero">
                 ${shape('skeleton-title')}
                 ${shape('skeleton-subtitle')}
-                ${shape('skeleton-line')}
-                <div class="skeleton-actions">${repeat(3, () => shape('skeleton-chip'))}</div>
             </div>
+            ${actions(2)}
             ${metrics(4, true)}
+            <div class="dashboard-actions">${repeat(3, () => shape('skeleton-shortcut'))}</div>
             <div class="dashboard-panels">
                 <div class="dashboard-panel">
                     ${heading()}
@@ -76,7 +76,7 @@
                 </div>
                 <div class="dashboard-panel">
                     ${heading()}
-                    <div class="dashboard-shortcuts">${repeat(6, () => shape('skeleton-shortcut'))}</div>
+                    ${table(5, 4)}
                 </div>
             </div>`;
     }
@@ -94,7 +94,7 @@
     const layouts = {
         'ventas.revisar': () => actions(2) + panel(heading() + table(6)) + panel(heading() + table(3, 3)),
         diagnostico: () => metrics(4) + panel(heading() + table(2)) + textPanel(),
-        diario: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'wide']) + table(4, 8, true) + actions()),
+        diario: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'wide']) + table(5, 2, true) + actions(3)),
         mayor: () => detailPanels(7),
         balanza: () => table(3, 8) + textPanel(),
         hoja: () => table(11, 8) + textPanel(),

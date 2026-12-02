@@ -52,9 +52,26 @@ class CatalogoController extends Controller {
    $consulta->with('servicio')->delPeriodo($periodo);
   }
   $parametros = $decision ? ['decision' => $decision->id] : ($periodo?->parametros() ?? []);
-  $filas = (clone $consulta)->orderByDesc('id')->paginate(15)->appends($parametros);
   $puedeEditar = $request->user()->isEditor();
-  $edicion = $decision ? $consulta : $modelo::query();
+  $edicion = $decision ? clone $consulta : $modelo::query();
+  $busqueda = $request->validate(['q' => 'nullable|string|max:150'])['q'] ?? '';
+  $campoBusqueda = match ($modulo) {
+   'ventas' => 'servicio',
+   'mantenimientos' => 'activo',
+   'pagos_personal' => 'trabajador',
+   'pendientes' => 'tercero',
+   default => 'nombre',
+  };
+  if ($busqueda !== '') {
+   $patron = '%'.$busqueda.'%';
+   if (in_array($campoBusqueda, ['servicio', 'activo'], true)) {
+    $consulta->whereHas($campoBusqueda, fn ($relacion) => $relacion->whereLike('nombre', $patron));
+   } else {
+    $consulta->whereLike($campoBusqueda, $patron);
+   }
+   $parametros['q'] = $busqueda;
+  }
+  $filas = $consulta->orderByDesc('id')->paginate(15)->appends($parametros);
   $ed = $puedeEditar && $request->filled('editar') ? $edicion->findOrFail($request->integer('editar')) : null;
   if ($modulo === 'ventas' && $ed?->contabilizado) {
    return redirect()->route('catalogo', ['modulo' => $modulo] + $periodo->parametros())
@@ -90,7 +107,7 @@ class CatalogoController extends Controller {
    return view('inversion.alternativas.formulario', compact('cfg', 'ed', 'entidades', 'trazas', 'decision', 'servicios'));
   }
 
-  return view('catalogo.index',compact('importe', 'modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo', 'decision'));
+  return view('catalogo.index',compact('importe', 'modulo', 'cfg', 'filas', 'ed', 'entidades', 'trazas', 'mostrarFormulario', 'puedeEditar', 'ventasPendientes', 'periodo', 'decision', 'busqueda'));
  }
  private function recoger(Request $r,string $modulo,array $cfg): array {
   $rules=[];$required=['nombre','fecha','tipo','trabajador','tercero','concepto','servicio_id','vida_util'];

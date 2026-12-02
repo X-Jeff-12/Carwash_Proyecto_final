@@ -128,19 +128,7 @@
     @if($decision)<x-decision-contexto :decision="$decision" />@endif
 
     @if($esVentas)
-        <x-periodo-contable :periodo="$periodo" />
-        <details class="card simulador" @if($importe !== null) open @endif>
-            <summary>Calcular importe de una venta</summary>
-            <form method="GET" action="{{ route('catalogo', 'ventas') }}" class="f">
-                <input type="hidden" name="calcular_venta" value="1">
-                <input type="hidden" name="desde" value="{{ $periodo->desde }}">
-                <input type="hidden" name="hasta" value="{{ $periodo->hasta }}">
-                <label>Cantidad de servicios<input type="number" name="unidades" min="1" max="1000000" step="1" value="{{ request('unidades', 1) }}" required></label>
-                <label>Precio unitario ($)<input type="number" name="precio" min="0" max="1000000" step="0.01" value="{{ request('precio', '0.00') }}" required></label>
-                <div class="actions"><button class="btn">Calcular importe</button></div>
-            </form>
-            @if($importe !== null)<p>Importe de la venta <strong>${{ number_format($importe, 2) }}</strong></p>@endif
-        </details>
+        <x-periodo-contable :periodo="$periodo" :busqueda="$busqueda" />
     @endif
 
     @if($esVentas && $puedeEditar)
@@ -157,6 +145,16 @@
     @endif
 
     <h2>{{ $esVentas ? 'Ventas registradas' : 'Registros' }} <small>({{ $filas->total() }})</small></h2>
+    <x-busqueda-registros :busqueda="$busqueda" :parametros="\Illuminate\Support\Arr::except($parametros, 'modulo')"
+        :etiqueta="match ($modulo) {
+            'ventas', 'servicios' => 'Nombre del servicio',
+            'activos', 'mantenimientos' => 'Nombre del equipo',
+            'productos' => 'Nombre del producto',
+            'alternativas' => 'Nombre de la alternativa',
+            'pagos_personal' => 'Nombre del trabajador',
+            'pendientes' => 'Nombre del cliente o proveedor',
+        }" />
+
     <div class="scroll" tabindex="0" role="region" aria-label="{{ $cfg['titulo'] }}">
         <table class="catalog-table">
             <thead>
@@ -234,7 +232,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $esVentas ? 7 : count($columnas) + 2 }}">Aún no hay registros.</td></tr>
+                    <tr><td colspan="{{ $esVentas ? 7 : count($columnas) + 2 }}">{{ $busqueda !== '' ? 'No hay registros que coincidan con la búsqueda.' : 'Aún no hay registros.' }}</td></tr>
                 @endforelse
             </tbody>
         </table>
