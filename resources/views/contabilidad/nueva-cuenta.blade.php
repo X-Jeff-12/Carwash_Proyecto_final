@@ -1,4 +1,4 @@
-<dialog id="nueva-cuenta" class="cuenta-dialogo" aria-labelledby="titulo-nueva-cuenta">
+<dialog id="nueva-cuenta" class="form-dialog" aria-labelledby="titulo-nueva-cuenta">
     <form method="POST" action="{{ route('diario.cuentas.guardar') }}" data-form-cuenta>
         @csrf
         <h2 id="titulo-nueva-cuenta">Crear cuenta contable</h2>

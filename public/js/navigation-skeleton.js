@@ -69,15 +69,9 @@
             ${actions(2)}
             ${metrics(4, true)}
             <div class="dashboard-actions">${repeat(3, () => shape('skeleton-shortcut'))}</div>
-            <div class="dashboard-panels">
-                <div class="dashboard-panel">
-                    ${heading()}
-                    <div class="skeleton-chart">${repeat(2, () => shape('skeleton-chart-bar'))}</div>
-                </div>
-                <div class="dashboard-panel">
-                    ${heading()}
-                    ${table(5, 4)}
-                </div>
+            <div class="dashboard-panel">
+                ${heading()}
+                <div class="skeleton-chart">${repeat(2, () => shape('skeleton-chart-bar'))}</div>
             </div>`;
     }
 
@@ -110,7 +104,7 @@
         'valor.tiempo': () => panel(shortFields(4) + actions()) + metrics(6) + heading() + table(7),
         fuentes: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'textarea', 'wide']) + actions()) + table(8),
         empresa: () => panel(fields(['text', 'text', 'text', 'wide', 'wide', ...Array(16).fill('text')]) + heading() + fields(['multiple', 'multiple']) + actions()),
-        reportes: () => actions(2) + textPanel() + panel(heading() + metrics(4) + shape('skeleton-line')) + detailPanels(3),
+        reportes: () => panel(shortFields(3) + actions(3)) + actions(4) + textPanel() + panel(heading() + metrics(4)) + detailPanels(3),
         historial: () => table(3, 9) + actions(2),
     };
 

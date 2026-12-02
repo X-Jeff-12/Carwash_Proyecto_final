@@ -17,7 +17,7 @@
         <a class="btn sec sm" href="{{ url()->query($accion, $parametros) }}">Período inicial</a>
     @endif
     @php($referencia = \App\Services\PeriodoContable::referencia(\App\Services\ContabilidadService::cfg()))
-    @if($periodo != $referencia && $referencia != $predeterminado && request()->routeIs('dashboard', 'costos', 'diagnostico'))
+    @if($periodo != $referencia && $referencia != $predeterminado && request()->routeIs('costos', 'diagnostico'))
         <a class="btn sec sm" href="{{ url()->query($accion, $parametros + $referencia->parametros()) }}">Período de referencia</a>
     @endif
 </form>

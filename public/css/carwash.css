@@ -486,12 +486,6 @@
   mask-image: linear-gradient(#000 15%, transparent);
 }
 
-.dashboard-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
-  gap: clamp(.85rem, 1.4vw, 1.35rem);
-}
-
 .dashboard-panel {
   min-width: 0;
   padding: clamp(.85rem, 1.35vw, 1.35rem);
@@ -847,11 +841,9 @@
 }
 
 @media (max-width: 1180px) {
-  .dashboard-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 1040px) and (min-width: 961px) {
-  .dashboard-panels { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 960px) {
@@ -881,7 +873,6 @@
   .app-page .content::before { opacity: .65; }
   .module-page .content::before { opacity: .32; }
   .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dashboard-panels { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 385px) {
@@ -1145,10 +1136,10 @@
 .diario-lineas td:nth-child(4) { min-width: 6.5rem; }
 .diario-lineas .buscar-cuenta { margin-bottom: .35rem; }
 .diario-lineas .btn[hidden],
-.cuenta-dialogo [hidden],
+.form-dialog [hidden],
 [data-aviso-cuenta][hidden] { display: none; }
 
-.cuenta-dialogo {
+.form-dialog {
   width: min(34rem, 92vw);
   max-height: 86vh;
   padding: clamp(1rem, 3vw, 1.65rem);
@@ -1157,5 +1148,29 @@
   background: #0d2539;
   color: var(--wash-text);
 }
-.cuenta-dialogo::backdrop { background: rgb(0 10 18 / .78); }
-.cuenta-dialogo h2 { margin-top: 0; }
+.form-dialog::backdrop { background: rgb(0 10 18 / .78); }
+.form-dialog h2 { margin-top: 0; }
+
+.reporte-filtros {
+  display: grid;
+  gap: .65rem;
+  grid-template-columns: repeat(2, minmax(8rem, .55fr)) minmax(0, 1.6fr);
+  align-items: end;
+}
+.reporte-filtros label { margin: 0; }
+.reporte-filtros input,
+.reporte-filtros select { min-width: 0; }
+.reporte-filtros .actions { grid-column: 1 / -1; margin: 0; }
+.reporte-accesos { margin-block: 0 1rem; }
+.reporte-secciones details { margin-top: .65rem; border-top: 1px solid var(--wash-border); padding-top: .45rem; }
+.reporte-secciones summary { cursor: pointer; font-weight: 650; }
+.reporte-nota { overflow-wrap: anywhere; }
+.reporte-tabla td { overflow-wrap: anywhere; }
+.reporte-tabla td.num { white-space: nowrap; }
+.reporte-documentos { padding-left: 1.15rem; }
+.reporte-documentos li + li { margin-top: .4rem; }
+.reporte-documentos a { margin-left: .4rem; }
+@media (max-width: 620px) {
+  .reporte-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reporte-filtros label:nth-of-type(3) { grid-column: 1 / -1; }
+}

@@ -51,7 +51,6 @@ Route::middleware('auth')->group(function(){
  Route::get('/manual',[DashboardController::class,'manual'])->name('manual');
  Route::get('/reportes',[ReporteController::class,'index'])->name('reportes');
  Route::get('/historial',[ReporteController::class,'historial'])->name('historial');
- Route::get('/respaldo/exportar',[ReporteController::class,'respaldo'])->name('respaldo');
  Route::get('/reportes/pdf',[ReporteController::class,'exportarPdf'])->name('reportes.pdf');
  Route::get('/reportes/excel',[ReporteController::class,'exportarExcel'])->name('reportes.excel');
 
@@ -70,6 +69,7 @@ Route::middleware('auth')->group(function(){
   Route::get('/inversion/decisiones/{decision}/editar',[DecisionInversionController::class,'editar'])->whereNumber('decision')->name('decisiones.editar');
   Route::post('/inversion/decisiones',[DecisionInversionController::class,'guardar'])->name('decisiones.guardar');
   Route::put('/inversion/decisiones/{decision}',[DecisionInversionController::class,'guardar'])->whereNumber('decision')->name('decisiones.actualizar');
+  Route::delete('/inversion/decisiones/{decision}',[DecisionInversionController::class,'eliminar'])->whereNumber('decision')->name('decisiones.eliminar');
   Route::post('/inversion/verificacion',[InversionController::class,'guardarVerificacion'])->name('verificacion.guardar');
   Route::get('/ventas/revisar',[OperacionController::class,'revisarVentas'])->name('ventas.revisar');
   Route::post('/ventas/contabilizar',[OperacionController::class,'contabilizarVentas'])->name('ventas.contabilizar');

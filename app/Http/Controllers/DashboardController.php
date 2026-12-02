@@ -19,18 +19,7 @@ class DashboardController extends Controller {
   $saldoCaja = C::saldoFinalCaja($periodo);
   $resultadosMensuales = C::resultadosMensuales($periodo);
   $pendientes = Venta::pendientes()->delPeriodo($periodo)->count();
-  $periodoMargenes = $periodo;
-  $costos = C::costos($periodo);
-
-  if (!$costos['filas']) {
-   $referencia = PeriodoContable::referencia(C::cfg());
-   if ($periodo->desde <= $referencia->desde && $periodo->hasta >= $referencia->hasta && $referencia != $periodo) {
-    $costos = C::costos($referencia);
-    $periodoMargenes = $referencia;
-   }
-  }
-
-  return view('dashboard', compact('est', 'costos', 'saldoCaja', 'resultadosMensuales', 'pendientes', 'periodo', 'periodoMargenes'));
+  return view('dashboard', compact('est', 'saldoCaja', 'resultadosMensuales', 'pendientes', 'periodo'));
  }
  public function diagnostico(Request $request){
   $periodo = PeriodoContable::deSolicitud($request);

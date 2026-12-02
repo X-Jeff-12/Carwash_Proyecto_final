@@ -91,6 +91,39 @@ class DecisionesInversionTest extends TestCase
         }
     }
 
+    public function test_informe_compartido_cuadra_patrimonio_y_exporta_costos_tir_y_evidencias(): void
+    {
+        $params = ['desde' => '2026-10-01', 'hasta' => '2026-10-31'];
+        $vista = $this->get(route('reportes', $params))->assertOk()
+            ->assertSee('Total patrimonio con resultado')->assertSee('49.40%')
+            ->assertSee('Precio publicado de Kärcher HD 4/9 Cage');
+        $secciones = $vista->viewData('informe')['secciones'];
+        $this->assertSame([
+            'Patrimonio', '', 'Total patrimonio con resultado', 1047.58,
+        ], $secciones['balance']['filas'][8]);
+        $this->assertNotEmpty($secciones['incremental']['filas']);
+        $this->assertNotEmpty($secciones['evidencias']['filas']);
+
+        $archivo = $this->get(route('reportes.excel', $params))->assertOk()->getContent();
+        $ruta = tempnam(sys_get_temp_dir(), 'xlsx-test-');
+        file_put_contents($ruta, $archivo);
+        try {
+            $zip = new ZipArchive();
+            $this->assertTrue($zip->open($ruta));
+            $libro = $zip->getFromName('xl/workbook.xml');
+            $cadenas = $zip->getFromName('xl/sharedStrings.xml');
+            foreach (['Costos por servicio', 'TIR incremental', 'Evidencias y anexos', 'Verificación cruzada'] as $hoja) {
+                $this->assertStringContainsString('name="'.$hoja.'"', $libro);
+            }
+            foreach (['Margen (%)', 'Viable', 'Total patrimonio con resultado', 'Precio publicado de Kärcher HD 4/9 Cage'] as $texto) {
+                $this->assertStringContainsString($texto, $cadenas);
+            }
+            $zip->close();
+        } finally {
+            unlink($ruta);
+        }
+    }
+
     public function test_edita_supuestos_y_restringe_los_cambios_al_administrador(): void
     {
         $decision = DecisionInversion::create($this->datos());
@@ -105,6 +138,48 @@ class DecisionesInversionTest extends TestCase
         $this->get(route('decisiones.index'))->assertOk()->assertDontSee('Nueva decisión');
         $this->post(route('decisiones.guardar'), $this->datos())->assertForbidden();
         $this->put(route('decisiones.actualizar', $decision), $this->datos())->assertForbidden();
+    }
+
+    public function test_comparacion_muestra_horizonte_comun_y_retira_el_analisis_incremental(): void
+    {
+        $decision = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
+        $params = ['decision' => $decision->id];
+
+        $this->get(route('comparar', $params))->assertOk()
+            ->assertSee('Ver proceso matemático')
+            ->assertSee('horizonte común')
+            ->assertDontSee('Análisis TIR Incremental')
+            ->assertDontSee('Opción preferida por TIR incremental')
+            ->assertDontSee('Flujo incremental');
+        $this->get(route('reportes', $params))->assertOk()
+            ->assertSee('Comparación a horizonte común');
+    }
+
+    public function test_archiva_propuesta_solo_con_confirmacion_y_permisos(): void
+    {
+        $decision = DecisionInversion::vigentes()->orderBy('id')->firstOrFail();
+        $otra = DecisionInversion::vigentes()->orderByDesc('id')->firstOrFail();
+        $ruta = route('decisiones.eliminar', $decision);
+        $listado = route('decisiones.index');
+
+        $this->get($listado)->assertOk()
+            ->assertSee($decision->nombre)->assertSee('¿Estás seguro de que quieres eliminar esta propuesta?')
+            ->assertSee('Cancelar')->assertSee('Eliminar');
+        $this->from($listado)->delete($ruta, ['confirmar' => 0])->assertSessionHasErrors('confirmar');
+        $this->assertFalse((bool) $decision->fresh()->archivada);
+        $this->iniciarSesion(2);
+        $this->get($listado)->assertOk()->assertDontSee('data-eliminar-propuesta', false);
+        $this->delete($ruta, ['confirmar' => 1])->assertForbidden();
+        $this->assertFalse((bool) $decision->fresh()->archivada);
+
+        $this->actingAs(User::where('email', 'decision-1@example.test')->firstOrFail());
+        $this->delete($ruta, ['confirmar' => 1])->assertRedirect($listado)->assertSessionHas('ok');
+        $this->assertTrue((bool) $decision->fresh()->archivada);
+        $this->assertSame(2, $decision->alternativas()->count());
+        $this->get($listado)->assertOk()->assertDontSee($decision->nombre)->assertSee($otra->nombre);
+        $this->get(route('reportes'))->assertOk()->assertDontSee($decision->nombre)->assertSee($otra->nombre);
+        $this->get(route('comparar', ['decision' => $decision->id]))->assertNotFound();
+        $this->get(route('reportes.pdf', ['decision' => $decision->id]))->assertNotFound();
     }
 
     private function iniciarSesion(int $rol): void

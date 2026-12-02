@@ -10,9 +10,9 @@ class SimpleXlsx
 {
     private array $sheets = [];
 
-    public function addSheet(string $name, array $rows, array $porcentajes = []): self
+    public function addSheet(string $name, array $rows, array $porcentajes = [], array $moneda = []): self
     {
-        $this->sheets[] = ['name' => mb_substr($name, 0, 31), 'rows' => $rows, 'porcentajes' => $porcentajes];
+        $this->sheets[] = ['name' => mb_substr($name, 0, 31), 'rows' => $rows, 'porcentajes' => $porcentajes, 'moneda' => $moneda];
         return $this;
     }
 
@@ -73,23 +73,41 @@ class SimpleXlsx
         $zip->addFromString('xl/styles.xml',
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
             '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
-            '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>' .
+            '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="&quot;$&quot;#,##0.00"/></numFmts>' .
             '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' .
             '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' .
             '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' .
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' .
-            '<cellXfs count="4">' .
+            '<cellXfs count="6">' .
             '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' .
-            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' .
+            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' .
             '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
             '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' .
+            '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
             '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
         );
 
         // Worksheets
         foreach ($this->sheets as $si => $sheet) {
             $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' .
-                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
+                '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+            $anchos = [];
+            foreach ($sheet['rows'] as $fila) {
+                foreach (array_values($fila) as $columna => $celda) {
+                    $anchos[$columna] = max($anchos[$columna] ?? 12, min(55, mb_strwidth((string) $celda) + 3));
+                }
+            }
+            if ($anchos) {
+                $xml .= '<cols>';
+                foreach ($anchos as $columna => $ancho) {
+                    $n = $columna + 1;
+                    $xml .= '<col min="'.$n.'" max="'.$n.'" width="'.$ancho.'" customWidth="1"/>';
+                }
+                $xml .= '</cols>';
+            }
+            $xml .= '<sheetData>';
             foreach ($sheet['rows'] as $ri => $row) {
                 $rowNum = $ri + 1;
                 $isHeader = ($ri === 0);
@@ -102,13 +120,14 @@ class SimpleXlsx
                         $style = match (true) {
                             $isHeader => '1',
                             in_array($ci, $sheet['porcentajes'], true) => '3',
+                            in_array($ci, $sheet['moneda'], true) => '5',
                             is_int($cell) => '0',
                             default => '2',
                         };
                         $xml .= '<c r="' . $ref . '" s="' . $style . '"><v>' . $cell . '</v></c>';
                     } else {
                         $idx = $stringIndex[(string)$cell] ?? 0;
-                        $style = $isHeader ? '1' : '0';
+                        $style = $isHeader ? '1' : '4';
                         $xml .= '<c r="' . $ref . '" t="s" s="' . $style . '"><v>' . $idx . '</v></c>';
                     }
                 }

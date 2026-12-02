@@ -3,7 +3,7 @@
 **Universidad de El Salvador · Facultad Multidisciplinaria Oriental**
 **Proyecto Final — TPI + Sistemas Contables + Ingeniería Económica · Ciclo II-2026**
 
-Aplicación web de apoyo a la decisión de inversión con base contable, desarrollada en **Laravel 12 + PHP 8.3 + PostgreSQL 16**, desplegada con Docker Compose. Implementa el ciclo completo: registro contable real del periodo, sistema de costos por servicio, evaluación financiera de alternativas de inversión (VPN, TIR, CAUE, B/C, TIRV, TIR incremental, sensibilidad, reemplazo) y exportación de reportes PDF.
+Aplicación web de apoyo a la decisión de inversión con base contable, desarrollada en **Laravel 12 + PHP 8.3 + PostgreSQL 16**, desplegada con Docker Compose. Implementa el ciclo completo: registro contable real del periodo, sistema de costos por servicio, evaluación financiera de alternativas de inversión (VPN, TIR, CAUE, B/C, TIRV, TIR incremental, sensibilidad, reemplazo) y exportación de reportes PDF y Excel.
 
 ## Requisitos mínimos
 
@@ -205,7 +205,6 @@ La vista `/inversion/comparar` incluye:
 - **Gráfica de barras VPN** por alternativa
 - **Gráfica TIR vs TMAR** con línea TMAR punteada de referencia
 - **Gráfica CAUE** (beneficio anual equivalente) por alternativa
-- **Tabla TIR Incremental** con comparaciones pareadas, horizonte, TIR incremental, VPN incremental y decisión justificada
 
 Las gráficas usan CSS puro (sin dependencias JavaScript externas).
 
@@ -218,9 +217,9 @@ Las gráficas usan CSS puro (sin dependencias JavaScript externas).
 
 ## Reportes exportables (T12)
 
-- **PDF** (`/reportes/pdf`): Genera reporte con DomPDF incluyendo Estado de Resultados, Balance General, Costos por servicio, Evaluación de alternativas y TIR Incremental.
-- **JSON** (`/respaldo/exportar`): Exporta todas las tablas como respaldo descargable.
-- **Pantalla** (`/reportes`): Resumen completo con estados financieros, costos, evaluación y diagnóstico.
+- **Informe y exportaciones** (`/reportes`): permite elegir el período y la propuesta y consultar las evidencias vinculadas y su estado.
+- **PDF** (`/reportes/pdf`): presenta estados financieros, caja, costos, conciliación, evaluación de alternativas, TIR incremental y referencias a evidencias.
+- **Excel** (`/reportes/excel`): incluye los mismos datos del PDF, flujos anuales y la verificación cruzada. Las celdas de montos y tasas se pueden usar en fórmulas.
 
 ## Seguridad (T10)
 
@@ -260,7 +259,7 @@ docker compose exec app php artisan test
 - Viewer no puede guardar (HTTP 403)
 - Editor y admin tienen acceso apropiado
 - CSRF rechaza tokens inválidos
-- Exportación de respaldo JSON funciona
+- Los archivos PDF y XLSX se descargan para el período y la propuesta seleccionados
 
 ### Verificación manual (sin Docker)
 
@@ -290,7 +289,7 @@ php tests/manual/comprobar_calculos.php
 | **Costos** | Costeo ponderado: MD, MOD, CIF por servicio | `/costos` |
 | **Depreciación** | Cuadros por activo (3 métodos) | `/activos/depreciacion` |
 | **Evaluación** | VPN, TIR, CAUE, B/C, TIRV por alternativa | `/inversion/evaluacion` |
-| **Comparación** | Tabla + 3 gráficas + TIR incremental | `/inversion/comparar` |
+| **Comparación** | Indicadores y gráficas a horizonte común | `/inversion/comparar` |
 | **Verificación** | Cálculo manual vs aplicación | `/inversion/verificacion` |
 | **Sensibilidad** | Análisis ±10%/±20% con coeficiente S% | `/inversion/sensibilidad` |
 | **Reemplazo** | Defensor vs retadores, vida económica | `/inversion/reemplazo` |
@@ -298,7 +297,7 @@ php tests/manual/comprobar_calculos.php
 | **Reportes** | Resumen en pantalla | `/reportes` |
 | **PDF** | Reporte exportable DomPDF | `/reportes/pdf` |
 | **Historial** | Bitácora de acciones | `/historial` |
-| **Respaldo** | Exportación JSON de todas las tablas | `/respaldo/exportar` |
+| **Excel** | Datos del informe, flujos y verificación cruzada | `/reportes/excel` |
 | **Ventas** | Contabilización por lote con confirmación | POST `/ventas/contabilizar` |
 
 ## Correspondencia con la rúbrica TPI
@@ -311,12 +310,12 @@ php tests/manual/comprobar_calculos.php
 | **T4** Depreciación ≥2 métodos | 3 métodos (LR, SDA, DDB) con cuadros completos |
 | **T5** VPN/TIR/CAUE/B/C en servicios | Todo en FinanzasService, no en las vistas |
 | **T6** Trazabilidad con evidencias | Tabla trazas + fuentes con archivos, diagnóstico automático |
-| **T7** Gráficas comparativas | 3 gráficas CSS + tabla TIR incremental |
+| **T7** Gráficas comparativas | Gráficas comparativas y tabla a horizonte común |
 | **T8** Auth y roles | Login con rate limiting, 3 roles, middleware CheckRole |
 | **T9** Tests vs cálculo manual | 34 tests (73 assertions) contrastando fórmulas paso a paso |
 | **T10** Seguridad | CSRF, $fillable, .env excluido, rate limiting, session regeneration |
 | **T11** Interfaz usable | Layout Blade, mensajes de éxito/error en español, navegación organizada |
-| **T12** Reportes PDF/Excel | PDF con DomPDF + JSON backup |
+| **T12** Reportes PDF/Excel | PDF con DomPDF y Excel con los datos del informe |
 | **T13** Git, README, instalable | Docker Compose, README completo, seeder automático |
 
 ## Advertencias sobre los datos
@@ -333,14 +332,11 @@ php tests/manual/comprobar_calculos.php
 # Backup completo PostgreSQL (NO subir a GitHub)
 docker compose exec -T postgres pg_dump -U carwash -Fc carwash > carwash_respaldo.dump
 
-# Backup JSON desde la aplicación
-# http://localhost:8090/respaldo/exportar
-
 # Restaurar (en base vacía)
 docker compose exec -T postgres pg_restore -U carwash -d carwash < carwash_respaldo.dump
 ```
 
-> El JSON no incluye archivos adjuntos de `storage/app/private/evidencias`. Para respaldo completo, conserva también esa carpeta y el `.dump` de PostgreSQL.
+> Para el respaldo completo, conserva los archivos adjuntos de `storage/app/private/evidencias` junto con el archivo `.dump` de PostgreSQL.
 
 ## Colaboración con Git
 

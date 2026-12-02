@@ -115,7 +115,7 @@ class PeriodosContablesTest extends TestCase
         $vista = $this->get(route('dashboard'))->assertOk()
             ->assertViewHas('periodo', fn ($periodo) => $periodo->parametros() === $parametros)
             ->assertSee('Costos y gastos')->assertSee('Saldo de caja al cierre')
-            ->assertSee('Revisar pendientes')->assertSee('Ver importes mensuales');
+            ->assertSee('Revisar pendientes')->assertSee('Ver importes mensuales')->assertDontSee('Rentabilidad por servicio');
         $meses = array_column($vista->viewData('resultadosMensuales'), null, 'mes');
         $this->assertEquals(90, $meses['2026-11']['ingresos']);
         $this->assertEquals(35, $meses['2026-11']['costos_gastos']);
@@ -177,6 +177,20 @@ class PeriodosContablesTest extends TestCase
         $this->assertStringContainsString('hasta=2026-11-30', $filas->nextPageUrl());
         $this->get($filas->nextPageUrl())->assertOk()
             ->assertViewHas('filas', fn ($pagina) => $pagina->count() === 1);
+    }
+
+    public function test_informe_distingue_costos_de_referencia_de_ventas_nuevas_y_periodos_sin_datos(): void
+    {
+        $this->venta('2026-12-01');
+        $rango = ['desde' => '2026-10-01', 'hasta' => '2026-12-02'];
+        $respuesta = $this->get(route('reportes', $rango))->assertOk()
+            ->assertSee('El rango incluye fechas del período histórico de referencia.');
+        $this->assertEmpty($respuesta->viewData('informe')['secciones']['costos']['filas']);
+
+        $this->get(route('reportes', ['desde' => '2026-12-01', 'hasta' => '2026-12-02']))
+            ->assertOk()->assertSee('El período no presenta costos netos');
+        $this->get(route('reportes', ['desde' => '2026-09-01', 'hasta' => '2026-09-30']))
+            ->assertOk()->assertSee('El período carece de volumen registrado suficiente');
     }
 
     private function venta(string $fecha): Venta

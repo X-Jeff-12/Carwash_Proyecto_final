@@ -69,6 +69,9 @@ class DecisionInversionController extends Controller
 
         DB::transaction(function () use ($decision, $datos, $nombres, $fuentes) {
             $nueva = !$decision->exists;
+            if (!$nueva) {
+                $decision = DecisionInversion::vigentes()->lockForUpdate()->findOrFail($decision->id);
+            }
             $decision->fill($datos)->save();
             if ($nueva) {
                 foreach (array_filter($nombres, fn (?string $nombre) => $nombre !== null && $nombre !== '') as $nombre) {
@@ -86,5 +89,21 @@ class DecisionInversionController extends Controller
 
         return redirect()->route('catalogo', ['modulo' => 'alternativas', 'decision' => $decision->id])
             ->with('ok', 'Decisión guardada.');
+    }
+
+    public function eliminar(Request $request, DecisionInversion $decision)
+    {
+        $request->validate(['confirmar' => 'accepted'], [
+            'confirmar.accepted' => 'Confirma que quieres eliminar la propuesta.',
+        ]);
+
+        DB::transaction(function () use ($decision) {
+            $vigente = DecisionInversion::vigentes()->lockForUpdate()->findOrFail($decision->id);
+            $vigente->archivada = true;
+            $vigente->save();
+            ContabilidadService::log('Propuesta de inversión eliminada', "#{$vigente->id} {$vigente->nombre}");
+        });
+
+        return redirect()->route('decisiones.index')->with('ok', 'Propuesta de inversión eliminada.');
     }
 }

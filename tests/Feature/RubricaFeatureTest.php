@@ -202,11 +202,12 @@ class RubricaFeatureTest extends TestCase
             'POST con CSRF inválido debe rechazarse');
     }
 
-    public function test_exportar_respaldo_json(): void
+    public function test_reportes_ofrecen_solo_pdf_y_excel(): void
     {
         $user = User::factory()->create(['role_id' => 1]);
-        $response = $this->actingAs($user)->get('/respaldo/exportar');
-        $response->assertStatus(200);
-        $response->assertHeader('content-type', 'application/json');
+        $this->actingAs($user)->get('/reportes')->assertOk()
+            ->assertSee('Descargar PDF')->assertSee('Descargar Excel')
+            ->assertDontSee('Imprimir / Guardar PDF desde navegador')->assertDontSee('Exportar datos JSON');
+        $this->get('/respaldo/exportar')->assertNotFound();
     }
 }

@@ -116,28 +116,6 @@
 </details>
 @endif
 
-{{-- ══════ E6: TIR INCREMENTAL ══════ --}}
-@if(!empty($comparacion['tir_incremental']['pares']))
-<div class="card">
-<h2>Análisis TIR Incremental</h2>
-<p>Cuando existen más de una alternativa mutuamente excluyente, se calcula la TIR del flujo incremental (mayor inversión – menor inversión). Si TIR<sub>incr</sub> &gt; TMAR se justifica la inversión adicional.</p>
-<div class="scroll"><table><thead><tr><th>Comparación</th><th class="num">Inversión A ($)</th><th class="num">Inversión B ($)</th><th class="num">Horizonte</th><th class="num">TIR incremental</th><th class="num">VPN incremental ($)</th><th>Decisión</th></tr></thead><tbody>
-@foreach($comparacion['tir_incremental']['pares'] as $par)
-<tr>
-<td>{{ $par['b'] }} vs {{ $par['a'] }}</td>
-<td class="num">{{ number_format($par['inv_a'],2) }}</td>
-<td class="num">{{ number_format($par['inv_b'],2) }}</td>
-<td class="num">{{ $par['horizonte'] }} años</td>
-<td class="num">{{ $par['tir_incremental'] !== null ? number_format($par['tir_incremental']*100,2).'%' : 'N/D' }}</td>
-<td class="num">{{ number_format($par['vpn_incremental'],2) }}</td>
-<td>{{ $par['justificacion'] }}</td>
-</tr>
-@endforeach
-</tbody></table></div>
-<p><b>Opción preferida por TIR incremental dentro del grupo</b> {{ $comparacion['tir_incremental']['ganador']['alt']['nombre'] ?? '—' }}</p>
-</div>
-@endif
-
 <div class="card"><h2>Interpretación</h2><p>El CAUE mostrado es un <b>beneficio anual neto equivalente</b>: valores mayores son más favorables. La comparación supone que los beneficios netos futuros pueden repetirse durante el horizonte común si hay reposición del activo.</p></div>
 @else<div class="card">Para comparar se necesitan al menos dos alternativas evaluables.</div>@endif
 @foreach($errores as $error)<div class="banner danger">{{ $error }}</div>@endforeach

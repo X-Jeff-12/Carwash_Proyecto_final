@@ -66,13 +66,7 @@ Vida económica = año que minimiza P(A/P) − valor de mercado(A/F) + costo anu
 @foreach($e['vida_eco'] as $r)<tr><td>{{ $r['anio'] }}</td><td>{{ number_format($r['valor_mercado'],2) }}</td><td>{{ number_format($r['caue'],2) }}</td></tr>@endforeach
 </table></div></details>
 @endforeach
-@if($pagina==='comparar' && !empty($comparacion['tir_incremental']['pares']))
-@foreach($comparacion['tir_incremental']['pares'] as $par)
-<details><summary>Flujo incremental · {{ $par['b'] }} menos {{ $par['a'] }}</summary><div class="scroll"><table><tr><th>Año</th><th>Retador menos defensor</th></tr>
-@foreach($par['flujos_incrementales'] ?? [] as $t=>$v)<tr><td>{{ $t }}</td><td>{{ number_format($v,2) }}</td></tr>@endforeach</table></div></details>
-@endforeach
-@endif
-@if($pagina==='comparar')<p>Se repite cada ciclo hasta el mínimo común múltiplo de las vidas útiles. El flujo incremental de cada año es el flujo del retador menos el flujo del defensor. Se compara su TIR con la TMAR.</p>@endif
+@if($pagina==='comparar')<p>Se repite cada ciclo hasta el mínimo común múltiplo de las vidas útiles. El VPN a horizonte común descuenta los flujos de cada alternativa durante ese horizonte con la TMAR seleccionada.</p>@endif
 @if($pagina==='sensibilidad')<p>S (%) = [(TIR nueva − TIR original) / TIR original] ÷ [(X nueva − X original) / X original] × 100. Si la base es cero, el coeficiente relativo queda indefinido. En cada fila, valor modificado = valor base × (1 + variación). Se reconstruyen los flujos con ese valor y se vuelven a calcular los indicadores.</p>@endif
 @elseif($pagina==='reemplazo')
 @foreach($resultados as $r)
