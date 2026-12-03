@@ -14,6 +14,7 @@ final class ReporteFinanciero
 {
     public static function preparar(PeriodoContable $periodo, array $cfg, array $estado, ?DecisionInversion $decision, array $inversion): array
     {
+        [$evidencias, $fuentes] = self::evidencias($periodo, $decision);
         $saldoInicial = ContabilidadService::saldoInicialCaja($periodo);
         $saldoFinal = ContabilidadService::saldoFinalCaja($periodo);
         $secciones = [
@@ -21,7 +22,8 @@ final class ReporteFinanciero
                 ['Negocio', ($cfg['empresa'] ?? '') ?: 'Car Wash Hernández'],
                 ['Giro', $cfg['giro'] ?? ''],
                 ['Propietario', $cfg['propietario'] ?? ''],
-                ['Carta de autorización', ($cfg['carta_firmada'] ?? '0') === '1' ? 'Registrada como firmada' : 'Pendiente'],
+                ['Carta de autorización', $fuentes->contains(fn (Fuente $fuente) => $fuente->tipo === Fuente::AUTORIZACION && $fuente->tieneArchivo())
+                    ? 'Documento adjunto' : 'Sin documento adjunto'],
                 ['Período desde', $periodo->desde],
                 ['Período hasta', $periodo->hasta],
                 ['Propuesta', $decision?->nombre ?? 'Sin propuesta seleccionada'],
@@ -49,10 +51,10 @@ final class ReporteFinanciero
 
         $hayCostosNetos = (bool) array_filter($costos['totales']);
         $avisoCostos = match (true) {
-            $incluyeReferenciaParcial => 'El rango incluye fechas del período histórico de referencia. Para consultar costos unitarios con su volumen estimado, selecciona el período completo del '.$referencia->desde.' al '.$referencia->hasta.'.',
+            $incluyeReferenciaParcial => 'El rango incluye fechas del período histórico de referencia. Para consultar costos unitarios con su volumen de referencia, selecciona el período completo del '.$referencia->desde.' al '.$referencia->hasta.'.',
             !$costos['filas'] => 'El período carece de volumen registrado suficiente para calcular costos unitarios y márgenes.',
             !$hayCostosNetos => 'El período no presenta costos netos para estimar costos unitarios y márgenes.',
-            $costos['usaReferencia'] => 'Costeo histórico basado en el volumen estimado de referencia.',
+            $costos['usaReferencia'] => 'Costeo histórico basado en el volumen de referencia.',
             default => 'Costeo basado en las cantidades de ventas individuales registradas durante el período.',
         };
         $detalleCostos = $incluyeReferenciaParcial || !$hayCostosNetos ? [] : $costos['filas'];
@@ -80,26 +82,7 @@ final class ReporteFinanciero
             'Costo unitario ($)', 'Precio ($)', 'Margen ($)', 'Margen (%)'], $filasCostos,
             [1 => 'decimal', 2 => 'decimal', 3 => '$', 4 => '$', 5 => '$', 6 => '$', 7 => '$', 8 => '$', 9 => '%']);
 
-        $diag = ContabilidadService::conciliacion($periodo);
-        $conciliacion = [
-            ['Ingresos en libros', $diag['registrado']],
-            ['Importe de ventas individuales registradas', $diag['detalleVentas']],
-        ];
-        if ($diag['usaReferencia']) {
-            $conciliacion = array_merge($conciliacion, [
-                ['Lavados y adicionales por conteo', $diag['ingVeh'] + $diag['ingAd']],
-                ['Lavados y adicionales en libros', $diag['lavadoLibro']],
-                ['Aromatizantes por conteo', $diag['aroma']],
-                ['Aromatizantes en libros', $diag['productosLibro']],
-                ['Desglose estimado por conteo', $diag['conteo']],
-                ['Diferencia del libro frente al desglose', $diag['diferencia_conteo']],
-            ]);
-        }
-        $secciones['conciliacion'] = self::tabla('Período y conciliación', ['Concepto', 'Importe ($)'], $conciliacion, [1 => '$'],
-            $diag['usaReferencia'] ? ['El desglose por conteo es una estimación del período de referencia.'] : []);
-
         [$inversiones, $graficasInversion] = self::inversiones($decision, $inversion);
-        [$evidencias, $fuentes] = self::evidencias($periodo, $decision);
 
         return [
             'secciones' => $secciones + $inversiones + $evidencias,
@@ -249,18 +232,18 @@ final class ReporteFinanciero
         $idsContables = Asiento::whereBetween('fecha', [$periodo->desde, $periodo->hasta])
             ->whereNotNull('fuente_id')->distinct()->pluck('fuente_id');
         $fuentes = Fuente::whereIn('id', $idsContables->merge($trazas->pluck('fuente_id'))->unique())
-            ->orderBy('id')->get();
+            ->orWhere('tipo', Fuente::AUTORIZACION)->orderBy('id')->get();
         $registros = $fuentes->map(fn (Fuente $fuente) => [
-            '#'.$fuente->id, $fuente->anexo ?: 'Pendiente', $fuente->tipo, $fuente->descripcion,
-            $fuente->referencia, $fuente->fecha ?: 'Pendiente',
+            '#'.$fuente->id, $fuente->anexo ?: '—', Fuente::TIPOS[$fuente->tipo] ?? $fuente->tipo, $fuente->descripcion,
+            $fuente->referencia, $fuente->fecha ?: '—',
             $fuente->importe === null ? null : (float) $fuente->importe,
         ])->all();
 
         return [[
             'evidencias' => self::tabla('Evidencias y anexos', ['Fuente', 'Anexo', 'Tipo', 'Descripción', 'Referencia', 'Fecha', 'Importe ($)'],
-                $registros, [6 => '$'], ['Fuentes vinculadas con los asientos del período o con los datos de la propuesta elegida.']),
+                $registros, [6 => '$'], ['Autorización del negocio y fuentes vinculadas al período o a la propuesta elegida.']),
             'trazabilidad' => self::tabla('Trazabilidad de datos', ['Propuesta, alternativa o servicio', 'Dato', 'Fuentes', 'Estado'],
-                $filas, [], ['La revisión del proyecto pide dos fuentes distintas por dato clave.']),
+                $filas),
         ], $fuentes];
     }
 
@@ -269,7 +252,11 @@ final class ReporteFinanciero
         $fuentes = $trazas->pluck('fuente')->unique('id');
         $referencias = $fuentes->map(fn (Fuente $fuente) => '#'.$fuente->id.($fuente->anexo ? ' ('.$fuente->anexo.')' : ''))->implode(', ');
         $cantidad = $fuentes->count();
-        $estado = $cantidad >= 2 ? "$cantidad fuentes registradas" : "$cantidad de 2 fuentes registradas · Pendiente";
+        $estado = match ($cantidad) {
+            0 => 'Sin fuentes vinculadas',
+            1 => '1 fuente registrada',
+            default => "$cantidad fuentes registradas",
+        };
 
         return [$origen, $dato, $referencias, $estado];
     }

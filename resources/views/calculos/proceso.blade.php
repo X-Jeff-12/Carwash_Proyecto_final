@@ -1,6 +1,6 @@
 <dialog @if(($pagina==='valor.tiempo' && request()->has('capital')) || ($pagina==='venta.importe' && isset($importe))) data-abrir-al-cargar @endif id="proceso-calculo" aria-labelledby="titulo-proceso">
 <form method="dialog"><button class="btn">Cerrar</button></form>
-<h2 id="titulo-proceso">{{ ['evaluacion'=>'Evaluación de inversiones','comparar'=>'Comparación de alternativas','sensibilidad'=>'Sensibilidad de los indicadores','verificacion'=>'Verificación de resultados','reemplazo'=>'Costo anual de conservar o reemplazar','activos.depreciacion'=>'Depreciación de activos','venta.importe'=>'Importe de venta','valor.tiempo'=>'Valor del dinero en el tiempo','costos'=>'Distribución del costo por servicio','diagnostico'=>'Conciliación de ingresos','diario'=>'Partida doble','mayor'=>'Movimientos por cuenta','balanza'=>'Balanza de comprobación','hoja'=>'Saldos y ajustes','estados'=>'Estados financieros','caja'=>'Saldo de caja','dashboard'=>'Resumen financiero','reportes'=>'Resultados del período'][$pagina] ?? 'Proceso matemático' }}</h2>
+<h2 id="titulo-proceso">{{ ['evaluacion'=>'Evaluación de inversiones','comparar'=>'Comparación de alternativas','sensibilidad'=>'Sensibilidad de los indicadores','verificacion'=>'Verificación de resultados','reemplazo'=>'Costo anual de conservar o reemplazar','activos.depreciacion'=>'Depreciación de activos','venta.importe'=>'Importe de venta','valor.tiempo'=>'Valor del dinero en el tiempo','costos'=>'Distribución del costo por servicio','diario'=>'Partida doble','mayor'=>'Movimientos por cuenta','balanza'=>'Balanza de comprobación','hoja'=>'Saldos y ajustes','estados'=>'Estados financieros','caja'=>'Saldo de caja','dashboard'=>'Resumen financiero','reportes'=>'Resultados del período'][$pagina] ?? 'Proceso matemático' }}</h2>
 <p>Los valores visibles están redondeados a dos decimales. El cálculo usa su precisión completa.</p>
 @if(in_array($pagina,\App\Services\Escenario::FINANZAS,true) && $pagina!=='reemplazo')
 @foreach($evals as $e)
@@ -98,7 +98,7 @@ $n=$equipo['vida_restante'] ?? $equipo['vida_util']; $p=$equipo['valor_mercado']
 @elseif($pagina==='valor.tiempo')
 <p>Interés simple = {{ $p }} × {{ $i ?? $tasa/100 }} × {{ $n }}. Monto compuesto = {{ $p }} × (1 + {{ $tasa/100 }})^{{ $n }}. Tasa efectiva = (1 + i/m)^m − 1. Tasa nominal equivalente = m[(1+i)^(1/m) − 1], con m = {{ $m }}.</p>
 <p>F/P = (1+i)^n, P/F = 1/(F/P), F/A = ((F/P)−1)/i, A/F = 1/(F/A), P/A = (F/A) × (P/F), A/P = 1/(P/A). Para i = 0, F/A y P/A son iguales a n.</p>
-@elseif($pagina==='costos' || $pagina==='diagnostico')
+@elseif($pagina==='costos')
 <p>Ingreso por conteo = Σ(cantidad mensual × precio) + reventa aplicable. Volumen promedio = días trabajados × vehículos diarios. Unidades equivalentes = Σ(cantidad ajustada × peso). Cada componente de costo unitario = saldo de la cuenta / unidades equivalentes × peso. Margen = precio − materiales − mano de obra − indirectos.</p>
 @else
 <p>Debe total = suma de cargos. Haber total = suma de abonos. Saldo deudor = Debe − Haber. Saldo ajustado = saldo inicial + cargos de ajuste − abonos de ajuste. Utilidad = ingresos − costos − gastos. Diferencia del balance = activos − pasivos − patrimonio − utilidad. En caja, saldo final = saldo anterior + entradas − salidas.</p>

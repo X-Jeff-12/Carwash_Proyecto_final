@@ -78,7 +78,8 @@ class PropuestasDeInversionTest extends TestCase
         $alt = $decision->alternativas()->orderBy('id')->firstOrFail();
         $params = ['modulo' => 'alternativas', 'decision' => $decision->id];
         $this->get(route('catalogo', $params + ['editar' => $alt->id]))
-            ->assertOk()->assertSee('Precios y costos de operación')->assertSee('Consultar fuente')->assertSee('67.95');
+            ->assertOk()->assertSee('Precios y costos de operación')->assertSee('Ficha del fabricante')
+            ->assertSee('Publicación en Vidrí')->assertSee('67.95');
 
         $datos = [
             'id' => $alt->id, 'nombre' => $alt->nombre, 'vida_util' => 3, 'servicio_id' => $alt->servicio_id,

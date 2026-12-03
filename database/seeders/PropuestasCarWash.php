@@ -63,7 +63,7 @@ class PropuestasCarWash extends Seeder
             'referencia_desde' => '2026-10-01', 'referencia_hasta' => '2026-10-31',
         ]);
         foreach ($opciones as [$nombreAlt, $modelo, $equipo, $accesorios, $mantenimiento, $voltaje, $presion, $url]) {
-            $detalle = sprintf('Equipo $%.2f y accesorios estimados $%.2f. Mantenimiento, vida útil y demanda proyectados.', $equipo, $accesorios);
+            $detalle = sprintf('Equipo $%.2f y presupuesto de accesorios $%.2f.', $equipo, $accesorios);
             $alternativa = DB::table('alternativas')->insertGetId([
                 'decision_id' => $decision, 'nombre' => $nombreAlt, 'descripcion' => $detalle,
                 'servicio_id' => $servicio, 'costo_inicial' => $equipo + $accesorios,
@@ -73,7 +73,7 @@ class PropuestasCarWash extends Seeder
                 'ahorro_anual' => 0, 'dep_mercado' => .15,
                 'categoria_equipo' => $categoria, 'marca_modelo' => $modelo, 'voltaje' => $voltaje,
                 'presion_psi' => $presion, 'nivel' => 'supuesto', 'demo' => 0,
-                'notas' => 'Precio publicado sujeto a disponibilidad. Se supone que el alquiler incluye agua y energía al mismo importe.',
+                'notas' => 'La proyección mantiene el importe de alquiler, que incluye agua y energía.',
             ]);
             $this->vincularFuente($alternativa, 'costo_inicial', $proveedor, 'Precio publicado de '.$modelo, $url, $equipo);
             if ($costoUnitario !== null) {

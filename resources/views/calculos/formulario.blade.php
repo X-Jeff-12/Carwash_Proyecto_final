@@ -3,7 +3,7 @@ use App\Services\Escenario;
 $grupos = Escenario::grupos($pagina, $decision ?? null, $periodo ?? null);
 $configEscenario = \App\Services\ContabilidadService::cfg();
 $periodoReferencia = \App\Services\PeriodoContable::referencia($configEscenario);
-$usaAsiento = Escenario::usaAsiento($pagina, $periodo ?? null);
+$usaAsiento = Escenario::usaAsiento($pagina);
 @endphp
 <details class="card simulador" @if($esSimulacion ?? false) open @endif>
 <summary>Simular escenario</summary>

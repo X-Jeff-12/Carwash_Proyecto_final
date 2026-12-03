@@ -28,7 +28,6 @@ Route::middleware('auth')->group(function(){
 
  // ── Vistas de solo lectura: todos los roles ──
  Route::get('/',[DashboardController::class,'index'])->name('dashboard');
- Route::get('/diagnostico',[DashboardController::class,'diagnostico'])->name('diagnostico');
  Route::get('/empresa',[EmpresaController::class,'index'])->name('empresa');
  Route::get('/fuentes',[FuenteController::class,'index'])->name('fuentes');
  Route::get('/fuentes/{id}/archivo',[FuenteController::class,'archivo'])->whereNumber('id')->name('fuentes.archivo');
@@ -57,6 +56,8 @@ Route::middleware('auth')->group(function(){
  // ── Escritura: solo editor y admin ──
  Route::middleware('role:editor')->group(function(){
   Route::post('/empresa',[EmpresaController::class,'guardar'])->name('empresa.guardar');
+  Route::post('/empresa/inversion',[EmpresaController::class,'guardarInversion'])->name('empresa.inversion.guardar');
+  Route::post('/activos/depreciacion',[ContabilidadController::class,'aplicarDepreciacion'])->name('activos.depreciacion.aplicar');
   Route::post('/fuentes',[FuenteController::class,'guardar'])->name('fuentes.guardar');
   Route::delete('/fuentes/{id}',[FuenteController::class,'borrar'])->whereNumber('id')->name('fuentes.borrar');
   Route::post('/catalogos/{modulo}',[CatalogoController::class,'guardar'])->name('catalogo.guardar');

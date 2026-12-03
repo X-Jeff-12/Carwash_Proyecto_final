@@ -7,5 +7,5 @@
 <tr class="total"><td>Totales</td>@foreach(['bc_d','bc_h','aj_d','aj_h','ba_d','ba_h','er_d','er_h','bg_d','bg_h'] as $k)<td class="num">{{ number_format($h['tot'][$k],2) }}</td>@endforeach</tr>
 <tr><td>Utilidad o pérdida</td>@foreach(['bc_d','bc_h','aj_d','aj_h','ba_d','ba_h','er_d','er_h','bg_d','bg_h'] as $k)<td class="num">{{ isset($h['cierre'][$k])?number_format($h['cierre'][$k],2):'—' }}</td>@endforeach</tr>
 </tbody></table></div>
-<div class="card">Resultado neto estimado: <b>${{ number_format($h['utilidad'],2) }}</b>. El asiento automático de depreciación es provisional mientras no se verifiquen las vidas útiles.</div>
+<div class="card">Resultado neto: <b>${{ number_format($h['utilidad'],2) }}</b></div>
 @endsection

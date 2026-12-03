@@ -1,21 +1,67 @@
 @extends('layouts.app')
+@section('title', 'Configuración')
+
 @section('content')
-<h1>Empresa y parámetros del estudio</h1><p class="lead">Configura los datos del negocio, el período y los valores predeterminados para nuevas decisiones de inversión.</p>
-<p class="muted">Para modificar los supuestos de una decisión existente, abre <a href="{{ route('decisiones.index') }}">Decisiones de inversión</a>.</p>
-<form method="POST" action="{{ route('empresa.guardar') }}" class="card">@csrf
-@php($campos=['empresa'=>'Empresa','propietario'=>'Propietario','giro'=>'Giro','contacto'=>'Contacto','integrantes_contables'=>'Integrantes Contables','integrantes_sistemas'=>'Integrantes Ingeniería/Sistemas','resp_contable'=>'Responsable contable','resp_economico'=>'Responsable económico','resp_app'=>'Responsable aplicación','periodo'=>'Periodo evaluado'])
-<div class="f">@foreach($campos as $campo=>$label)<label>{{ $label }}<input name="{{ $campo }}" value="{{ old($campo,$cfg[$campo]??'') }}" @if($campo==='empresa') required @endif></label>@endforeach
-<label>Inicio del periodo<input type="date" name="periodo_inicio" value="{{ old('periodo_inicio',$cfg['periodo_inicio']??'') }}" required></label>
-<label>Fin del periodo<input type="date" name="periodo_fin" value="{{ old('periodo_fin',$cfg['periodo_fin']??'') }}" required></label>
-<label>TMAR predeterminada (%) <input type="number" name="tmar" min="0" max="100" step="0.01" value="{{ old('tmar', number_format((float) ($cfg['tmar'] ?? 12), 2, '.', '')) }}" required></label>
-<label>Método depreciación<select name="metodo_dep">@foreach(['lr'=>'Línea recta','sda'=>'Suma de dígitos','ddb'=>'Saldo decreciente doble'] as $k=>$v)<option value="{{ $k }}" @selected(old('metodo_dep',$cfg['metodo_dep']??'lr')===$k)>{{ $v }}</option>@endforeach</select></label>
-<label>Carta firmada<select name="carta_firmada"><option value="0" @selected(($cfg['carta_firmada']??'0')==='0')>Pendiente</option><option value="1" @selected(($cfg['carta_firmada']??'0')==='1')>Sí (comprobada)</option></select></label>
-<label>Ingresos estimados del período ($)<input type="number" name="ingreso_bruto_estimado" step="0.01" min="0" value="{{ old('ingreso_bruto_estimado', number_format((float) ($cfg['ingreso_bruto_estimado'] ?? 0), 2, '.', '')) }}"></label>
-<label>Ingresos de un mes normal ($)<input type="number" name="ingreso_mes_normal" step="0.01" min="0" value="{{ old('ingreso_mes_normal', number_format((float) ($cfg['ingreso_mes_normal'] ?? 0), 2, '.', '')) }}"></label>
-<label>¿Ingreso estimado incluye aromatizantes?<select name="ingreso_incluye_aromas"><option value="si" @selected(($cfg['ingreso_incluye_aromas']??'si')==='si')>Sí</option><option value="no" @selected(($cfg['ingreso_incluye_aromas']??'si')==='no')>No</option></select></label>
-</div>
-<h2>Trazabilidad de parámetros</h2><div class="f"><label>TMAR — fuentes
-<select name="f_tmar[]" multiple>@foreach($fuentes as $f)<option value="{{ $f->id }}" @selected(in_array($f->id,$trazas['tmar']??[]))>#{{ $f->id }} · {{ $f->tipo }} · {{ Str::limit($f->descripcion,45) }}</option>@endforeach</select></label></div>
-@if(auth()->user()->isEditor())<button class="btn">Guardar configuración</button>@endif</form>
-<div class="noticia"><b>Nota académica:</b> La TMAR es un supuesto de evaluación.</div>
+<h1>Configuración</h1>
+
+<section class="card" aria-labelledby="datos-negocio">
+    <h2 id="datos-negocio">Datos del negocio</h2>
+    @if(auth()->user()->isEditor())
+        <form method="POST" action="{{ route('empresa.guardar') }}" class="f config-form">
+            @csrf
+            <label>Nombre del negocio
+                <input name="empresa" value="{{ old('empresa', $cfg['empresa'] ?? '') }}" maxlength="150" required>
+                @error('empresa', 'negocio')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <label>Propietario
+                <input name="propietario" value="{{ old('propietario', $cfg['propietario'] ?? '') }}" maxlength="150">
+                @error('propietario', 'negocio')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <label>Giro
+                <input name="giro" value="{{ old('giro', $cfg['giro'] ?? '') }}" maxlength="255">
+                @error('giro', 'negocio')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <label>Contacto
+                <input name="contacto" value="{{ old('contacto', $cfg['contacto'] ?? '') }}" maxlength="255">
+                @error('contacto', 'negocio')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <div class="full"><button class="btn">Guardar datos del negocio</button></div>
+        </form>
+    @else
+        <dl>
+            <dt>Nombre del negocio</dt><dd>{{ $cfg['empresa'] ?? '—' }}</dd>
+            <dt>Propietario</dt><dd>{{ ($cfg['propietario'] ?? '') ?: '—' }}</dd>
+            <dt>Giro</dt><dd>{{ ($cfg['giro'] ?? '') ?: '—' }}</dd>
+            <dt>Contacto</dt><dd>{{ ($cfg['contacto'] ?? '') ?: '—' }}</dd>
+        </dl>
+    @endif
+</section>
+
+<section class="card" aria-labelledby="valores-inversion">
+    <h2 id="valores-inversion">Valores para nuevas inversiones</h2>
+    <p>Estos valores se aplican al crear una propuesta. Las propuestas existentes se editan en <a href="{{ route('decisiones.index') }}">Decisiones de inversión</a>.</p>
+    @if(auth()->user()->isEditor())
+        <form method="POST" action="{{ route('empresa.inversion.guardar') }}" class="f config-form">
+            @csrf
+            <label>Tasa mínima aceptable de rendimiento (TMAR, %)
+                <input type="number" name="tmar" min="0" max="100" step="0.01" value="{{ old('tmar', $inversion['tmar']) }}" required>
+                @error('tmar', 'inversion')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <label>Método de depreciación inicial
+                <select name="metodo_dep_inversion" required>
+                    @foreach(\App\Models\DecisionInversion::METODOS as $clave => $nombre)
+                        <option value="{{ $clave }}" @selected(old('metodo_dep_inversion', $inversion['metodo_dep']) === $clave)>{{ $nombre }}</option>
+                    @endforeach
+                </select>
+                @error('metodo_dep_inversion', 'inversion')<span class="muted">{{ $message }}</span>@enderror
+            </label>
+            <div class="full"><button class="btn">Guardar valores para inversiones</button></div>
+        </form>
+    @else
+        <dl>
+            <dt>TMAR predeterminada</dt><dd>{{ number_format((float) $inversion['tmar'], 2) }} %</dd>
+            <dt>Método de depreciación inicial</dt><dd>{{ \App\Models\DecisionInversion::METODOS[$inversion['metodo_dep']] }}</dd>
+        </dl>
+    @endif
+</section>
 @endsection

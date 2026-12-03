@@ -172,7 +172,7 @@ app/
 │                              VerificacionManual)
 ├── Services/
 │   ├── ContabilidadService.php   Partida doble, hoja de trabajo, estados financieros,
-│   │                             costeo ponderado, conciliación, ajuste de depreciación
+│   │                             costeo ponderado y ajuste de depreciación
 │   └── FinanzasService.php       VPN, TIR, CAUE, B/C, TIRV (MIRR), depreciación (3 métodos),
 │                                 vida económica, sensibilidad, reemplazo, TIR incremental
 ├── Providers/
@@ -191,7 +191,7 @@ resources/views/
 │   │                         sensibilidad, reemplazo, activos, valor-tiempo
 │   ├── catalogo/             index.blade.php (CRUD genérico para 8 módulos)
 │   ├── reportes/             pdf.blade.php (plantilla DomPDF)
-│   └── ...                   dashboard, empresa, fuentes, costos, diagnostico,
+│   └── ...                   dashboard, empresa, fuentes, costos,
 │                             reportes, historial
 database/
 │   ├── migrations/           4 migraciones (users, sic_tables, reemplazo, FK+roles)
@@ -318,13 +318,14 @@ Las gráficas usan CSS puro (sin dependencias JavaScript externas).
 - Cada dato clave puede vincularse a una o más **fuentes** (cotización, factura, estado financiero, entrevista, foto, observación).
 - Las fuentes aceptan archivos adjuntos (PDF, JPG, PNG, WebP) almacenados en `storage/app/private/evidencias`.
 - La tabla `trazas` relaciona `(entidad, ref_id, campo)` con `fuente_id`.
-- El **Diagnóstico** (`/diagnostico`) verifica que cada campo clave tenga al menos 2 fuentes documentales y lista los faltantes.
 
 ## Reportes exportables (T12)
 
 - **Informe y exportaciones** (`/reportes`): permite elegir el período y la propuesta y consultar las evidencias vinculadas y su estado.
-- **PDF** (`/reportes/pdf`): presenta estados financieros, caja, costos, conciliación, evaluación de alternativas, TIR incremental y referencias a evidencias.
+- **PDF** (`/reportes/pdf`): presenta estados financieros, caja, costos, evaluación de alternativas, TIR incremental y referencias a evidencias.
 - **Excel** (`/reportes/excel`): incluye los mismos datos del PDF, flujos anuales y la verificación cruzada. Las celdas de montos y tasas se pueden usar en fórmulas.
+- La carta de autorización se consulta en Fuentes y evidencias y en el informe. En una instalación existente, copia su archivo privado junto con la actualización y ejecuta `docker compose exec app php artisan db:seed --class=EvidenciasEntrega`. La carga inicial también ejecuta este registro.
+
 
 ## Seguridad (T10)
 
@@ -381,7 +382,6 @@ php tests/manual/comprobar_calculos.php
 | Módulo | Funcionalidad | Ruta |
 |--------|--------------|------|
 | **Dashboard** | Resumen de estados financieros, niveles de evidencia | `/` |
-| **Diagnóstico** | Verificación de fuentes por campo clave (≥2 fuentes) | `/diagnostico` |
 | **Empresa** | Configuración: nombre, TMAR, método depreciación, periodo | `/empresa` |
 | **Fuentes** | CRUD de evidencias con archivos adjuntos | `/fuentes` |
 | **Catálogos** | CRUD genérico: servicios, activos, alternativas, ventas, pagos, pendientes, mantenimientos, productos | `/catalogos/{modulo}` |
@@ -423,11 +423,12 @@ php tests/manual/comprobar_calculos.php
 | **T12** Reportes PDF/Excel | PDF con DomPDF y Excel con los datos del informe |
 | **T13** Git, README, instalable | Docker Compose, README completo, seeder automático |
 
+
 ## Advertencias sobre los datos
 
 1. Los asientos de octubre son reconstrucciones de entrevista, **no** evidencia de depósitos o facturas reales. Debe conciliarse el ingreso por 74 lavados desglosados vs la cifra de $1,200.
 2. Las propuestas precargadas comparan dos hidrolavadoras para ampliar el lavado de sedanes y dos pulidoras para ofrecer pasteado a máquina. Los precios publicados tienen un enlace en la evidencia de cada alternativa. La demanda, los accesorios y el mantenimiento son estimaciones.
-3. La TMAR del 12% es un **supuesto académico**. La evaluación de inversiones del Car Wash Hernández usa sus flujos de efectivo sin ISR.
+3. La TMAR predeterminada es del 12 %. La evaluación de inversiones del Car Wash Hernández usa sus flujos de efectivo sin ISR.
 4. La cuenta patrimonial 3103 es un cuadre explícito, no prueba de capital aportado.
 5. Los costos unitarios usan ponderaciones iniciales, no tiempos medidos de lavado.
 

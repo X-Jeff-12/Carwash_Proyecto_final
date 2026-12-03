@@ -5,6 +5,7 @@ use App\Http\Requests\AsientoRequest;
 use App\Models\Asiento;
 use App\Models\Movimiento;
 use App\Models\Cuenta;
+use App\Models\DecisionInversion;
 use App\Models\Fuente;
 use App\Models\Venta;
 use App\Models\Mantenimiento;
@@ -149,10 +150,7 @@ class ContabilidadController extends Controller
     {
         $periodo = PeriodoContable::deSolicitud($request);
         $e = C::estados($periodo);
-        $no = Asiento::whereIn('tipo', ['normal', 'ajuste'])->where('nivel', '!=', 'confirmado')
-            ->where('fecha', '<=', $periodo->hasta)->count();
-
-        return view('contabilidad.estados', compact('e', 'no', 'periodo'));
+        return view('contabilidad.estados', compact('e', 'periodo'));
     }
 
     public function caja(Request $request)
@@ -179,6 +177,34 @@ class ContabilidadController extends Controller
         $filas = C::saldos(['normal', 'ajuste'], $periodo);
         $costos = array_values(array_filter($filas, fn($r) => in_array($r['tipo'], ['costo', 'gasto'])));
         return view('costos', compact('c', 'costos', 'periodo'));
+    }
+
+    public function aplicarDepreciacion(Request $request)
+    {
+        $datos = $request->validateWithBag('depreciacion', [
+            'periodo_inicio' => 'required|date_format:Y-m-d',
+            'periodo_fin' => 'required|date_format:Y-m-d|after_or_equal:periodo_inicio',
+            'metodo_dep' => ['required', Rule::in(array_keys(DecisionInversion::METODOS))],
+        ]);
+
+        DB::transaction(function () use ($datos) {
+            DB::table('config')->where('k', 'periodo_inicio')->lockForUpdate()->first();
+            $cfg = C::cfg();
+            DB::table('config')->insertOrIgnore([
+                'k' => 'metodo_dep_inversion', 'v' => $cfg['metodo_dep'] ?? 'lr',
+            ]);
+            foreach ($datos as $campo => $valor) {
+                DB::table('config')->updateOrInsert(['k' => $campo], ['v' => $valor]);
+            }
+            C::regenerarAjusteDepreciacion();
+            C::recalcularCostos();
+            C::log('Ajuste de depreciación aplicado', $datos['periodo_inicio'].' a '.$datos['periodo_fin']);
+        }, 3);
+
+        $periodo = new PeriodoContable($datos['periodo_inicio'], $datos['periodo_fin']);
+
+        return redirect()->route('activos.depreciacion', $periodo->parametros())
+            ->with('ok', 'Ajuste de depreciación aplicado al período indicado.');
     }
 
     public function volumen(Request $r)

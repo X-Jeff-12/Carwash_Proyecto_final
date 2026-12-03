@@ -13,7 +13,7 @@ class Escenario
 {
     public const FINANZAS = ['evaluacion', 'comparar', 'sensibilidad', 'verificacion', 'reemplazo'];
     public const LIBROS = ['diario', 'mayor', 'balanza', 'hoja', 'estados', 'caja', 'dashboard', 'reportes'];
-    public const PAGINAS = [...self::FINANZAS, ...self::LIBROS, 'activos.depreciacion', 'diagnostico', 'costos'];
+    public const PAGINAS = [...self::FINANZAS, ...self::LIBROS, 'activos.depreciacion', 'costos'];
     private const ENTEROS = ['vida_util', 'vida_restante', 'dias_trabajo', 'lavados_mes'];
 
     public static function esEntero(string $campo): bool
@@ -21,10 +21,9 @@ class Escenario
         return in_array($campo, self::ENTEROS, true);
     }
 
-    public static function usaAsiento(string $pagina, ?PeriodoContable $periodo): bool
+    public static function usaAsiento(string $pagina): bool
     {
-        return in_array($pagina, self::LIBROS, true)
-            || ($pagina === 'diagnostico' && $periodo != PeriodoContable::referencia(ContabilidadService::cfg()));
+        return in_array($pagina, self::LIBROS, true);
     }
 
     public static function grupos(string $pagina, ?DecisionInversion $decision = null, ?PeriodoContable $periodo = null): array
@@ -71,29 +70,21 @@ class Escenario
             $grupos['activos'] = ['Equipos', $campos, $activos];
         }
 
-        if (in_array($pagina, ['costos', 'diagnostico'], true)) {
+        if ($pagina === 'costos') {
             $cfg = ContabilidadService::cfg();
             $periodo ??= PeriodoContable::configurado($cfg);
             $esReferencia = $periodo == PeriodoContable::referencia($cfg);
-            $servicios = DB::table('servicios');
             if ($esReferencia) {
-                $campos = ['dias_trabajo' => 'Días trabajados', 'veh_dia_promedio' => 'Vehículos diarios'];
-                if ($pagina === 'diagnostico') {
-                    $campos['ingreso_bruto_estimado'] = 'Ingreso estimado ($)';
-                }
-                $grupos['volumen'] = ['Volumen del período', $campos, [$cfg]];
+                $grupos['volumen'] = ['Volumen del período', [
+                    'dias_trabajo' => 'Días trabajados', 'veh_dia_promedio' => 'Vehículos diarios',
+                ], [$cfg]];
             }
-            if ($pagina === 'costos' || $esReferencia) {
-                $campos = ['precio' => 'Precio ($)'];
-                if ($esReferencia) {
-                    $campos['lavados_mes'] = 'Cantidad mensual';
-                }
-                if ($pagina === 'costos') {
-                    $campos['peso'] = 'Peso de distribución';
-                    $servicios->where('es_adicional', 0);
-                }
-                $grupos['servicios'] = ['Servicios', $campos, self::registros($servicios)];
+            $campos = ['precio' => 'Precio ($)', 'peso' => 'Peso de distribución'];
+            if ($esReferencia) {
+                $campos = ['precio' => 'Precio ($)', 'lavados_mes' => 'Cantidad mensual', 'peso' => 'Peso de distribución'];
             }
+            $servicios = DB::table('servicios')->where('es_adicional', 0);
+            $grupos['servicios'] = ['Servicios', $campos, self::registros($servicios)];
         }
 
         return $grupos;
@@ -158,7 +149,7 @@ class Escenario
             $valores = $request->validate(['base' => 'required|in:promedio,conteo']);
             DB::table('config')->where('k', 'base_volumen')->update(['v' => $valores['base']]);
         }
-        if (self::usaAsiento($pagina, $periodo)) {
+        if (self::usaAsiento($pagina)) {
             $v = $request->validate([
                 'cargo' => 'required|string|exists:cuentas,codigo', 'abono' => 'required|string|different:cargo|exists:cuentas,codigo',
                 'importe' => 'required|numeric|decimal:0,2|min:0.01|max:999999999', 'tipo' => 'required|in:normal,ajuste',

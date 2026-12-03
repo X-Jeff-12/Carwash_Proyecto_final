@@ -14,8 +14,7 @@
 
 @if($bloqueadas->isNotEmpty())
     <div class="noticia" role="status">
-        <strong>{{ $bloqueadas->count() }} ventas excluidas.</strong> Ya existe un asiento de ingresos reconstruidos para su mes.
-        <a href="{{ route('diagnostico', $periodo->parametros()) }}">Consultar conciliación</a>.
+        <strong>{{ $bloqueadas->count() }} ventas excluidas.</strong> Ya existe un asiento de ingresos para su mes. Revisa el Libro diario antes de registrar movimientos adicionales.
     </div>
 @endif
 
