@@ -2,7 +2,7 @@
 
 @section('content')
 <h1>Ayuda</h1>
-<p class="lead">Guía de uso del sistema Car Wash Hernández.</p>
+<p class="lead">Ayuda para las operaciones del Car Wash Hernández.</p>
 
 <section class="card">
     <h2>Inicio de sesión</h2>
@@ -45,7 +45,7 @@
 
 <section class="card">
     <h2><a href="{{ route('decisiones.index') }}">Inversiones</a></h2>
-    <p>En <b>Decisiones</b>, crea el estudio, define sus supuestos y registra las opciones desde <b>Alternativas</b>. Si tienes permisos de administrador, puedes usar <b>Eliminar</b> y confirmar para retirar una propuesta del listado. Sigue con <b>Evaluación económica</b> para revisar indicadores y flujos de cada opción, y con <b>Comparación</b> para ver los resultados en conjunto.</p>
+    <p>En <b>Decisiones</b>, crea el estudio, define los parámetros de evaluación y registra las opciones desde <b>Alternativas</b>. Si tienes permisos de administrador, puedes usar <b>Eliminar</b> y confirmar para retirar una propuesta del listado. Sigue con <b>Evaluación económica</b> para revisar indicadores y flujos de cada opción, y con <b>Comparación</b> para ver los resultados en conjunto.</p>
     <p>En <b>Análisis complementario</b> puedes consultar cómo cambian los indicadores en distintos escenarios de Sensibilidad, comparar el equipo actual con posibles reemplazos, contrastar los resultados con cálculos manuales en Verificación cruzada y consultar los factores de Valor del dinero.</p>
 </section>
 
@@ -53,12 +53,12 @@
     <h2><a href="{{ route('reportes') }}">Reportes y evidencias</a></h2>
     <p>En <b>Informe y exportaciones</b>, elige el período y la propuesta. Usa <b>Aplicar filtros</b> para actualizar la vista previa o descarga el mismo informe en <b>PDF</b> o <b>Excel</b>. La pantalla también enlaza a los anexos disponibles y a la verificación cruzada.</p>
     <p>En las pantallas con indicadores, abre <b>Ver proceso matemático</b> para consultar las fórmulas y los valores utilizados. En <b>Valor del dinero</b> también puedes calcular la amortización de un préstamo y el costo ponderado de sus fuentes de financiamiento.</p>
-    <p>En <b>Fuentes y evidencias</b> se registran las facturas, cotizaciones, entrevistas y fotografías. Se admiten archivos PDF, JPG, PNG o WebP de hasta 5 MB. <b>Diagnóstico y conciliación</b> muestra las diferencias de ingresos y los datos clave que requieren más fuentes.</p>
+    <p>En <b>Fuentes y evidencias</b> se registran autorizaciones, facturas, cotizaciones, entrevistas y fotografías. Se admiten archivos PDF, JPG, PNG o WebP de hasta 5 MB.</p>
 </section>
 
 <section class="card">
     <h2>Configuración e historial</h2>
-    <p>En <a href="{{ route('empresa') }}">Configuración</a> se definen los datos del negocio, el período del estudio y las tasas de evaluación. El <a href="{{ route('historial') }}">Historial</a> contiene la bitácora de acciones.</p>
+    <p>En <a href="{{ route('empresa') }}">Configuración</a> se definen los datos del negocio y los valores iniciales de nuevas inversiones. Los ajustes contables se aplican desde <b>Equipos → Depreciación</b>. El <a href="{{ route('historial') }}">Historial</a> contiene la bitácora de acciones.</p>
     @if(auth()->user()->isAdmin())
         <p>La sección <a href="{{ route('usuarios.index') }}">Usuarios</a> permite administrar cuentas y sus permisos.</p>
     @endif

@@ -9,7 +9,7 @@
         <strong>{{ $comparacion['ganador']['alt']['nombre'] }}</strong> tiene el mayor VPN en el horizonte común de {{ $comparacion['horizonte'] }} años
         <strong>${{ number_format($comparacion['ganador']['vpn_hc'], 2) }}</strong>.
     @else
-        <strong>Ninguna alternativa alcanza un VPN positivo con estos supuestos.</strong>
+        <strong>Ninguna alternativa alcanza un VPN positivo con los parámetros actuales.</strong>
         El mayor VPN a {{ $comparacion['horizonte'] }} años corresponde a {{ $comparacion['mejor_vpn']['alt']['nombre'] }}.
     @endif
 </div>

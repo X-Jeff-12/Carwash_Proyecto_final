@@ -3,7 +3,7 @@
 
 @section('content')
 <h1>{{ $decision->exists ? 'Editar decisión de inversión' : 'Nueva decisión de inversión' }}</h1>
-<p class="lead">Estos supuestos se aplican a todas las alternativas de esta decisión.</p>
+<p class="lead">Estos parámetros se aplican a todas las alternativas de esta decisión.</p>
 <form class="card" method="POST" action="{{ $decision->exists ? route('decisiones.actualizar', $decision) : route('decisiones.guardar') }}">
     @csrf
     @if($decision->exists) @method('PUT') @endif
@@ -33,7 +33,7 @@
     </div>
     @if($fuentes->isNotEmpty())
         <details class="card" @if($trazas->isNotEmpty()) open @endif>
-            <summary>Fuentes de los supuestos</summary>
+            <summary>Fuentes de los parámetros</summary>
             <div class="f">
                 @php($seleccion = session()->hasOldInput() ? (array) old('fuentes.tmar', []) : $trazas->get('tmar', collect())->pluck('fuente_id')->all())
                 <label>Fuentes de la TMAR

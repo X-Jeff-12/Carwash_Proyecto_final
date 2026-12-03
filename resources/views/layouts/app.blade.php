@@ -63,7 +63,7 @@
    @else
     <span class="brand-symbol">CH</span>
    @endif
-   <span class="brand-copy"><b>Car Wash Hernández</b><small>Contabilidad · Economía · TPI</small></span>
+   <span class="brand-copy"><b>Car Wash Hernández</b><small>Gestión contable e inversiones</small></span>
   </a>
   @include('layouts.navigation')
  </aside>

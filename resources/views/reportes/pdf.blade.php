@@ -45,6 +45,8 @@
         @if($clave === 'costos')
             @include('reportes.grafica-pdf', ['datos' => $informe['graficas']['costos'] ?? [], 'titulo' => 'Composición de costos por servicio', 'formato' => '$'])
             @include('reportes.grafica-pdf', ['datos' => $informe['graficas']['margen'] ?? [], 'titulo' => 'Margen por servicio', 'formato' => '%'])
+        @elseif($clave === 'evidencias')
+            @include('reportes.enlaces-evidencias')
         @elseif($clave === 'evaluacion')
             @include('reportes.grafica-pdf', ['datos' => $informe['graficas']['vpn'] ?? [], 'titulo' => 'VPN por alternativa', 'formato' => '$'])
         @endif

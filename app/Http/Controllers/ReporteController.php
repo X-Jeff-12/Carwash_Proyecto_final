@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bitacora;
 use App\Models\DecisionInversion;
+use App\Models\Fuente;
 use App\Services\ContabilidadService;
 use App\Services\PeriodoContable;
 use App\Services\ReporteFinanciero;
@@ -72,6 +73,18 @@ class ReporteController extends Controller
             foreach ($seccion['notas'] as $nota) {
                 $notas[] = [$seccion['titulo'], $nota];
             }
+        }
+        $enlaces = [];
+        foreach ($informe['fuentes'] as $fuente) {
+            foreach (Fuente::enlacesComerciales($fuente->url) as $etiqueta => $url) {
+                $enlaces[] = ['#'.$fuente->id, $etiqueta, $url];
+            }
+            if ($fuente->tieneArchivo()) {
+                $enlaces[] = ['#'.$fuente->id, 'Abrir documento', route('fuentes.archivo', $fuente)];
+            }
+        }
+        if ($enlaces) {
+            $xlsx->addSheet('Enlaces de evidencias', [['Fuente', 'Tipo de acceso', 'Enlace'], ...$enlaces]);
         }
         $xlsx->addSheet('Notas del informe', $notas);
 

@@ -87,7 +87,6 @@
 
     const layouts = {
         'ventas.revisar': () => actions(2) + panel(heading() + table(6)) + panel(heading() + table(3, 3)),
-        diagnostico: () => metrics(4) + panel(heading() + table(2)) + textPanel(),
         diario: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'wide']) + table(5, 2, true) + actions(3)),
         mayor: () => detailPanels(7),
         balanza: () => table(3, 8) + textPanel(),
@@ -103,7 +102,7 @@
         verificacion: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'textarea']) + actions() + table(4, 4)),
         'valor.tiempo': () => panel(shortFields(4) + actions()) + metrics(6) + heading() + table(7),
         fuentes: () => panel(heading() + fields(['text', 'text', 'text', 'text', 'textarea', 'wide']) + actions()) + table(8),
-        empresa: () => panel(fields(['text', 'text', 'text', 'wide', 'wide', ...Array(16).fill('text')]) + heading() + fields(['multiple', 'multiple']) + actions()),
+        empresa: () => panel(heading() + shortFields(4) + actions(1)) + panel(heading() + shortFields(2) + actions(1)),
         reportes: () => panel(shortFields(3) + actions(3)) + actions(4) + textPanel() + panel(heading() + metrics(4)) + detailPanels(3),
         historial: () => table(3, 9) + actions(2),
     };

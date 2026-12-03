@@ -69,7 +69,6 @@ return [
                 'Consultas' => [
                     'Informe y exportaciones' => ['reportes'],
                     'Fuentes y evidencias' => ['fuentes'],
-                    'Diagnóstico y conciliación' => ['diagnostico'],
                 ],
             ],
         ],

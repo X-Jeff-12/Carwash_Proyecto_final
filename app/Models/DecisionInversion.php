@@ -65,7 +65,7 @@ class DecisionInversion extends Model
 
         return [
             'tmar' => $cfg['tmar'] ?? 12,
-            'metodo_dep' => $cfg['metodo_dep'] ?? 'lr',
+            'metodo_dep' => $cfg['metodo_dep_inversion'] ?? $cfg['metodo_dep'] ?? 'lr',
             'referencia_desde' => $referencia->desde,
             'referencia_hasta' => $referencia->hasta,
         ];

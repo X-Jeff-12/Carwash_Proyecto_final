@@ -191,6 +191,7 @@ class InversionController extends Controller {
   $periodo = PeriodoContable::deSolicitud($request);
   $cfg = C::cfg();
   $metodo = $cfg['metodo_dep'] ?? 'lr';
+  $periodoAjuste = PeriodoContable::configurado($cfg);
   $plan = DepreciacionContable::calcular($periodo, $metodo);
   $registrados = DB::table('asientos as a')->join('movimientos as m', 'm.asiento_id', '=', 'a.id')
     ->whereIn('a.origen', ['auto_dep', 'auto_dep_legacy'])->where('m.cuenta', '5105')
@@ -203,6 +204,6 @@ class InversionController extends Controller {
    catch(\Throwable $e){$tablas=['Error'=>[['anio'=>'—','dep'=>0,'acum'=>0,'libro'=>0]]];}
    $activos[]=['a'=>$a,'tablas'=>$tablas];
   }
-  return view('inversion.activos', compact('activos', 'periodo', 'plan', 'metodo', 'registrados'));
+  return view('inversion.activos', compact('activos', 'periodo', 'plan', 'metodo', 'registrados', 'periodoAjuste'));
  }
 }

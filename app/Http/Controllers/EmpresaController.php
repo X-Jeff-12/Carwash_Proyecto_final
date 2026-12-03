@@ -1,52 +1,50 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\EmpresaRequest;
-use App\Models\Fuente;
-use App\Models\Traza;
-use Illuminate\Support\Facades\DB;
+use App\Models\DecisionInversion;
 use App\Services\ContabilidadService as C;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EmpresaController extends Controller
 {
     public function index()
     {
         $cfg = C::cfg();
-        $fuentes = Fuente::orderBy('id')->get();
-        $trazas = [];
-        foreach (Traza::where('entidad', 'cfg')->where('ref_id', 0)->get() as $t) {
-            $trazas[$t->campo][] = $t->fuente_id;
-        }
-        return view('empresa', compact('cfg', 'fuentes', 'trazas'));
+        $inversion = DecisionInversion::supuestosPorDefecto($cfg);
+
+        return view('empresa', compact('cfg', 'inversion'));
     }
 
-    public function guardar(EmpresaRequest $r)
+    public function guardar(EmpresaRequest $request)
     {
-        $permitidos = [
-            'empresa', 'propietario', 'giro',
-            'integrantes_contables', 'integrantes_sistemas', 'resp_contable',
-            'resp_economico', 'resp_app', 'contacto', 'periodo', 'periodo_inicio',
-            'periodo_fin', 'tmar', 'metodo_dep', 'carta_firmada',
-            'ingreso_bruto_estimado', 'ingreso_mes_normal', 'ingreso_incluye_aromas'
-        ];
-
-        DB::transaction(function () use ($r, $permitidos) {
-            foreach ($permitidos as $k) {
-                if ($r->exists($k)) {
-                    DB::table('config')->updateOrInsert(['k' => $k], ['v' => (string) $r->input($k)]);
-                }
+        DB::transaction(function () use ($request) {
+            foreach ($request->validated() as $campo => $valor) {
+                DB::table('config')->updateOrInsert(['k' => $campo], ['v' => (string) $valor]);
             }
-            Traza::where('entidad', 'cfg')->where('ref_id', 0)->where('campo', 'tmar')->delete();
-            foreach (array_unique($r->input('f_tmar', [])) as $fid) {
-                if (Fuente::where('id', $fid)->exists()) {
-                    Traza::create(['entidad' => 'cfg', 'ref_id' => 0, 'campo' => 'tmar', 'fuente_id' => $fid]);
-                }
-            }
-            C::regenerarAjusteDepreciacion();
-            C::recalcularCostos();
-            C::log('Empresa y parámetros actualizados', 'El usuario modificó parámetros de la evaluación');
+            C::log('Datos del negocio actualizados');
         });
 
-        return back()->with('ok', 'Datos guardados. Comprueba nuevamente los cálculos y las fuentes.');
+        return back()->with('ok', 'Datos del negocio guardados.');
+    }
+
+    public function guardarInversion(Request $request)
+    {
+        $datos = $request->validateWithBag('inversion', [
+            'tmar' => 'required|numeric|decimal:0,2|min:0|max:100',
+            'metodo_dep_inversion' => ['required', Rule::in(array_keys(DecisionInversion::METODOS))],
+        ]);
+
+        DB::transaction(function () use ($datos) {
+            foreach ($datos as $campo => $valor) {
+                DB::table('config')->updateOrInsert(['k' => $campo], ['v' => (string) $valor]);
+            }
+            C::log('Valores para nuevas inversiones actualizados');
+        });
+
+        return back()->with('ok', 'Valores para nuevas inversiones guardados.');
     }
 }

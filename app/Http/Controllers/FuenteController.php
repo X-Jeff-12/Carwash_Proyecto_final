@@ -49,8 +49,12 @@ class FuenteController extends Controller
     public function archivo(int $id)
     {
         $f = Fuente::findOrFail($id);
-        abort_unless($f->archivo && Storage::disk('local')->exists($f->archivo), 404);
-        return Storage::disk('local')->download($f->archivo);
+        abort_unless($f->tieneArchivo(), 404);
+
+        return Storage::disk('local')->response($f->archivo, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function borrar(int $id)

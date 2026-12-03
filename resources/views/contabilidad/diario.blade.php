@@ -64,7 +64,7 @@
     <x-busqueda-registros :busqueda="$busqueda" etiqueta="Descripción, cuenta o código" :parametros="$periodo->parametros()" />
 @endif
 @forelse($asientos as $a)
-<div class="card"><div class="actions" style="justify-content:space-between"><b>#{{ $a->id }} · {{ $a->fecha }} · {{ $a->descripcion }}</b><span class="tag">{{ $a->nivel }}</span></div><p class="muted">Tipo: {{ $a->tipo }} @if($a->origen) · Origen: {{ $a->origen }} @endif @if($a->fuente_id) · Fuente #{{ $a->fuente_id }} @endif</p>
+<div class="card"><div class="actions" style="justify-content:space-between"><b>#{{ $a->id }} · {{ $a->fecha }} · {{ $a->descripcion }}</b><span class="tag">{{ config('sic.niveles.'.$a->nivel, $a->nivel) }}</span></div><p class="muted">Tipo: {{ $a->tipo }} @if($a->origen) · Origen: {{ $a->origen }} @endif @if($a->fuente_id) · Fuente #{{ $a->fuente_id }} @endif</p>
 <div class="scroll"><table><thead><tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>
 @foreach($movs[$a->id]??[] as $m)<tr><td>{{ $m->cuenta }} · {{ $m->nombre }}</td><td class="num">{{ number_format($m->debe,2) }}</td><td class="num">{{ number_format($m->haber,2) }}</td></tr>@endforeach
 </tbody></table></div>

@@ -32,7 +32,6 @@
 <nav class="reporte-accesos actions" aria-label="Consultas relacionadas">
     <a class="btn sec sm" href="#evidencias-informe">Ver evidencias y anexos</a>
     <a class="btn sec sm" href="{{ route('fuentes') }}">Fuentes registradas</a>
-    <a class="btn sec sm" href="{{ route('diagnostico', $periodo->parametros()) }}">Diagnóstico y conciliación</a>
     @if($decision)
         <a class="btn sec sm" href="{{ route('verificacion', ['decision' => $decision->id]) }}">Verificación cruzada</a>
     @endif
@@ -63,8 +62,8 @@
 </section>
 
 <section class="card reporte-secciones" aria-labelledby="costos-informe">
-    <h2 id="costos-informe">Costeo y conciliación</h2>
-    @foreach(['costos_totales', 'costos', 'conciliacion'] as $clave)
+    <h2 id="costos-informe">Costos del período</h2>
+    @foreach(['costos_totales', 'costos'] as $clave)
         <details @if($clave === 'costos_totales') open @endif>
             <summary>{{ $secciones[$clave]['titulo'] }}</summary>
             @include('reportes.tabla', ['seccion' => $secciones[$clave]])
@@ -92,25 +91,10 @@
     <h2 id="evidencias-informe">Evidencias y anexos</h2>
     @include('reportes.tabla', ['seccion' => $secciones['evidencias']])
 
-    @if($informe['fuentes']->contains(fn ($fuente) => $fuente->archivo || $fuente->url))
-        <ul class="reporte-documentos">
-            @foreach($informe['fuentes'] as $fuente)
-                @if($fuente->archivo || preg_match('~^https?://~i', $fuente->url ?? ''))
-                    <li>
-                        <strong>Fuente #{{ $fuente->id }}</strong>
-                        @if($fuente->anexo)<span> · Anexo {{ $fuente->anexo }}</span>@endif
-                        @if($fuente->archivo)<a href="{{ route('fuentes.archivo', $fuente) }}">Abrir documento</a>@endif
-                        @if(preg_match('~^https?://~i', $fuente->url ?? ''))
-                            <a href="{{ $fuente->url }}" target="_blank" rel="noopener noreferrer">Consultar fuente</a>
-                        @endif
-                    </li>
-                @endif
-            @endforeach
-        </ul>
-    @endif
+    @include('reportes.enlaces-evidencias')
 
     <details>
-        <summary>Fuentes por dato y pendientes</summary>
+        <summary>Fuentes por dato</summary>
         @include('reportes.tabla', ['seccion' => $secciones['trazabilidad']])
     </details>
 </section>
